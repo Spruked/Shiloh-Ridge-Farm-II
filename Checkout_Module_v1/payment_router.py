@@ -7,6 +7,7 @@ from mint_executor import mint_certificate
 from config import settings
 from order_ledger import log_order, get_next_serial
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 import uuid
 from models import Product
 from database import SessionLocal
@@ -47,7 +48,7 @@ def process_payment(order, db: Session, product, app_type: str, tax_amount: floa
                     "name": f"{product_name} ({order.chain_tier.value.title() if order.chain_tier else 'N/A'})",
                     "description": f"App: {product.app_type}",
                 },
-                        "unit_amount": int(final_price * 100),  # cents
+                        "unit_amount": int((Decimal(str(final_price)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
                     },
                     "quantity": 1,
                 }],
