@@ -10,6 +10,14 @@ import { getApiBaseUrl } from "../../lib/backend";
 
 const API = getApiBaseUrl();
 
+// Owner-provided farm history; loaded as an editable draft, never automatically published.
+const FARM_ABOUT_CONTENT = {
+  "title": "About Shiloh Ridge Farm — Missouri Katahdin Sheep Breeders",
+  "content": "Shiloh Ridge Farm is a working livestock farm established in 2010 on ten acres in Maitland, Missouri. Owner Dominic “Sonny” Hanway raises Katahdin hair sheep with a focus on sound genetics, maternal performance, adaptability and responsible animal care. The farm has also raised chickens, hogs and other livestock and pets over the years.\n\nOur sheep are primarily grass-fed, with supplemental grain as needed. Antibiotics are not used routinely; animals receive necessary treatment when ill or injured. Great Pyrenees livestock guardian dogs protect the flock, including descendants of Shep, the beloved guardian who inspired our website assistant.",
+  "mission": "Integrity is the Backbone, Honesty the Muscle. Our mission is to raise healthy, productive livestock with respect for the animals and the land. We value accurate lineage and health records, responsible breeding decisions, rotational pasture management and honest communication with buyers. We aim to combine traditional husbandry with modern tools for transparent livestock documentation.",
+  "history": "Sonny once attended a livestock auction intending to buy goats, but accidentally purchased Katahdin lambs instead. Fascinated by the breed, he studied its origins and characteristics and developed a passion for raising Katahdins. Over the years, he has managed as many as 160 hogs. His sheep flock has grown to approximately 50 animals, with breeding and lambing continuing each year. The Great Pyrenees guardians watch over the flock even when Sonny is away, standing between predators and lambs and pursuing coyotes when necessary. From an unexpected purchase to an enduring commitment, Shiloh Ridge Farm reflects the value of learning, hard work and pride in caring for livestock."
+};
+
 const AboutManagement = () => {
   const [formData, setFormData] = useState({
     title: "",
@@ -35,12 +43,7 @@ const AboutManagement = () => {
           setFormData(parsedContent);
         } else {
           // Demo data
-          const demoContent = {
-            title: "About Shiloh Ridge Farm",
-            content: "Welcome to Shiloh Ridge Farm, a family-owned and operated livestock farm specializing in premium Katahdin sheep. We are committed to raising healthy, high-quality animals using sustainable farming practices.",
-            mission: "Our mission is to provide the highest quality Katahdin sheep while maintaining the health and welfare of our animals and preserving the natural beauty of our land.",
-            history: "Founded in 2020, Shiloh Ridge Farm has grown from a small family operation to a respected breeder of Katahdin sheep in the region."
-          };
+          const demoContent = { ...FARM_ABOUT_CONTENT };
           setFormData(demoContent);
           localStorage.setItem('admin_about_content', JSON.stringify(demoContent));
         }
@@ -107,6 +110,10 @@ const AboutManagement = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="rounded-lg border border-[#e7eddc] p-4">
+          <p className="mb-3 text-sm text-gray-700">Load the consolidated farm history into this form for review. Your published content will not change until you select Update About Page.</p>
+          <Button type="button" variant="outline" onClick={() => { if (window.confirm("Replace the current form draft with the consolidated farm history?")) setFormData({ ...FARM_ABOUT_CONTENT }); }}>Load Farm History</Button>
+        </div>
         <div>
           <Label htmlFor="title">Page Title</Label>
           <Input
