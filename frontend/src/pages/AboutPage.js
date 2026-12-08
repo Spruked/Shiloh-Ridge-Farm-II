@@ -65,14 +65,14 @@ const AboutPage = () => {
             </div>
 
             <div className="bg-white rounded-2xl shadow-lg p-8 md:p-12 mb-12">
-              <p className="text-lg text-gray-700 leading-relaxed mb-8" data-testid="about-content">
+              <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed mb-8" data-testid="about-content">
                 {content?.content}
               </p>
 
               {content?.mission && (
                 <div className="mb-8" data-testid="about-mission-section">
                   <h2 className="text-3xl font-bold text-[#0f5132] mb-4" data-testid="about-mission-title">Our Mission</h2>
-                  <p className="text-lg text-gray-700 leading-relaxed" data-testid="about-mission">
+                  <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed" data-testid="about-mission">
                     {content.mission}
                   </p>
                 </div>
@@ -81,7 +81,7 @@ const AboutPage = () => {
               {content?.history && (
                 <div data-testid="about-history-section">
                   <h2 className="text-3xl font-bold text-[#0f5132] mb-4" data-testid="about-history-title">Our History</h2>
-                  <p className="text-lg text-gray-700 leading-relaxed" data-testid="about-history">
+                  <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed" data-testid="about-history">
                     {content.history}
                   </p>
                 </div>
@@ -91,7 +91,7 @@ const AboutPage = () => {
             <div className="mb-12 rounded-2xl overflow-hidden shadow-lg">
               <img
                 src="/katahdin-sheep-grazing_orig.jpg"
-                alt="Shiloh Ridge Farm flock resting under shade trees"
+                alt="Sheep resting under shade trees at Shiloh Ridge Farm in Maitland, Missouri"
                 className="w-full object-cover"
                 style={{ maxHeight: "380px", objectFit: "cover", objectPosition: "center 40%" }}
               />
@@ -100,7 +100,7 @@ const AboutPage = () => {
             <div className="mb-12 overflow-hidden rounded-2xl bg-white p-8 shadow-lg md:p-10" data-testid="about-shep-section">
               <img
                 src={resolveMediaUrl("assets/images/best_shep.png")}
-                alt="Shep, the beloved farm dog who inspired the Shiloh Ridge website ORB"
+                alt="Shep, Great Pyrenees livestock guardian and inspiration for the Shiloh Ridge Farm website assistant"
                 className="mx-auto mb-6 h-52 w-52 rounded-full object-cover shadow-md md:float-left md:mb-3 md:mr-8"
                 data-testid="about-shep-image"
               />
@@ -151,7 +151,7 @@ const AboutPage = () => {
                   <p className="text-gray-700 leading-relaxed mb-4">
                     Shiloh Ridge Farm is a verified Katahdin sheep breeder listed in the national breeder directory on Creatures.com.
                     Katahdin sheep are a hair breed developed for superior meat quality and low-maintenance management — naturally
-                    shedding their coat each spring, parasite-resistant, and well-suited to the Missouri Ozarks climate.
+                    shedding their coat each spring, parasite-resistant, and well-suited to the seasonal conditions of Northwest Missouri.
                   </p>
                   <p className="text-gray-700 leading-relaxed">
                     We raise Katahdins focused on maternal performance, muscling, and adaptability.
