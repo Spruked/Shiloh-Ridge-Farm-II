@@ -101,7 +101,7 @@ def checkout(order: OrderCreate, db: Session = Depends(get_db)):
         if price_diff > 0.01:  # $0.01 tolerance for rounding
             raise HTTPException(status_code=400, detail="Price variance too high")
 
-        result = process_payment(order, db, product, inferred_app_type, tax_amount)
+        result = process_payment(order.model_copy(update={"final_price_usd": expected_total}), db, product, inferred_app_type, tax_amount)
         if result.get("status") == "error":
             raise HTTPException(status_code=502, detail="Payment initiation failed")
         order_id = result.get("order_id", str(uuid.uuid4()))
