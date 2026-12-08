@@ -22,6 +22,7 @@ const Footer = () => {
                 Livestock
               </Link>
               <Link to="/products" className="block text-gray-300 hover:text-white transition-colors">Farm Products</Link>
+              <Link to="/certificates" className="block text-gray-300 hover:text-white transition-colors">Lineage Certificates</Link>
               <Link to="/katahdin" className="block text-gray-300 hover:text-white transition-colors">Katahdin Sheep Guide</Link>
               <Link to="/about" className="block text-gray-300 hover:text-white transition-colors" data-testid="footer-link-about">
                 About
