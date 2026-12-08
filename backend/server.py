@@ -2380,6 +2380,74 @@ async def update_settings(settings: SettingsUpdate, username: str = Depends(veri
     else:
         raise HTTPException(status_code=404, detail="Settings not found after update")
 
+# Farm-issued lineage certificates. Independent of NFT records and wallet settings.
+class LineageCertificateRequest(BaseModel):
+    livestock_id: str
+    design: str = "heritage"
+    confirmed: bool = False
+
+LINEAGE_DESIGNS = {"heritage", "registry", "ranch", "pasture", "prestige"}
+
+def _lineage_snapshot(animal):
+    # Do not infer breed, registration, parentage or health from absent records.
+    def value(key):
+        return _safe_display_text(animal.get(key), "")
+    def parent(role):
+        return " / ".join(filter(None, [value(role + "_name"), value(role + "_tag")]))
+    return {
+        "name": value("name") or value("tag_number"),
+        "tag": value("tag_number"),
+        "breed": value("breed"),
+        "sex": value("sex"),
+        "dob": value("date_of_birth"),
+        "color": value("color"),
+        "sire": parent("sire"),
+        "dam": parent("dam"),
+        "registration": value("registration_number"),
+        "owner": "Not stated",
+    }
+
+def _lineage_digest(record):
+    payload = {key: record[key] for key in ("certificate", "issued", "design", "snapshot")}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+@api_router.post("/lineage-certificates", status_code=201)
+async def issue_lineage_certificate(request: LineageCertificateRequest, username: str = Depends(verify_token)):
+    if not request.confirmed or request.design not in LINEAGE_DESIGNS:
+        raise HTTPException(status_code=400, detail="Review the record and confirm a valid certificate design.")
+    animal = await db.livestock.find_one({"id": request.livestock_id}, {"_id": 0})
+    if not animal:
+        raise HTTPException(status_code=404, detail="Livestock not found")
+    snapshot = _lineage_snapshot(animal)
+    if not snapshot["tag"] or not snapshot["sire"] or not snapshot["dam"] or animal.get("requires_review"):
+        raise HTTPException(status_code=409, detail="A reviewed record with an animal tag and both recorded parents is required.")
+    record = {
+        "certificate": "SRF-LIN-" + uuid.uuid4().hex.upper(),
+        "issued": datetime.now(timezone.utc).isoformat(),
+        "design": request.design,
+        "snapshot": snapshot,
+        "livestock_id": request.livestock_id,
+        "issued_by": username,
+    }
+    record["hash"] = _lineage_digest(record)
+    # Mongo's unique _id also prevents accidental serial collisions.
+    await db.lineage_certificates.insert_one({**record, "_id": record["certificate"]})
+    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+
+@api_router.get("/lineage-certificates")
+async def list_lineage_certificates(username: str = Depends(verify_token)):
+    return await db.lineage_certificates.find({}, {"_id": 0, "issued_by": 0}).sort("issued", -1).to_list(1000)
+
+@api_router.get("/lineage-certificates/{certificate}")
+async def verify_lineage_certificate(certificate: str):
+    # Only deliberately published animal identity and lineage fields, never buyer or admin data.
+    record = await db.lineage_certificates.find_one({"_id": certificate.strip().upper()}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="Certificate not found")
+    if _lineage_digest(record) != record.get("hash"):
+        raise HTTPException(status_code=409, detail="Certificate record integrity check failed")
+    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+
 # NFT routes
 @api_router.post("/nft/mint", response_model=NFTRecord)
 async def mint_nft(request: NFTMintRequest, username: str = Depends(verify_token)):
