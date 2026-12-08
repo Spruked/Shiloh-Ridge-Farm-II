@@ -56,12 +56,12 @@ def process_payment(order, db: Session, product, app_type: str, tax_amount: floa
                 cancel_url=settings.STRIPE_CANCEL_URL,
                 customer_email=order.customer_email,
                 metadata={
+                    **(order.metadata or {}),
                     "order_id": order_id,
                     "app_type": app_type,
-                    "chain_tier": order.chain_tier.value if order.chain_tier else None,
+                    "chain_tier": order.chain_tier.value if order.chain_tier else "",
                     "product_id": order.product_id,
                     "product_name": product_name,
-                    **(order.metadata or {})
                 },
                 expires_at=int((datetime.utcnow().timestamp() + 1800)),
             )
