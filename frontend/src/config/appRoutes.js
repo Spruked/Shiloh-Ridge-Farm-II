@@ -1,5 +1,6 @@
 import HomePage from "../pages/HomePage";
 import LivestockPage from "../pages/LivestockPage";
+import LivestockCertificatesPage from "../pages/LivestockCertificatesPage";
 import LivestockDetail from "../pages/LivestockDetail";
 import AboutPage from "../pages/AboutPage";
 import BlogPage from "../pages/BlogPage";
@@ -35,6 +36,7 @@ import SettingsManagement from "../pages/admin/SettingsManagement";
 export const publicRoutes = [
   { path: "/", Component: HomePage },
   { path: "/livestock", Component: LivestockPage },
+  { path: "/certificates", Component: LivestockCertificatesPage },
   { path: "/livestock/:id", Component: LivestockDetail },
   { path: "/about", Component: AboutPage },
   { path: "/blog", Component: BlogPage },

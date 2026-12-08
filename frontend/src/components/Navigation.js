@@ -7,6 +7,7 @@ import { useCustomerAuth } from "../CustomerAuthContext";
 
 const NAV_LINKS = [
   { to: "/livestock", label: "Livestock" },
+  { to: "/certificates", label: "Certificates" },
   { to: "/products",  label: "Products" },
   { to: "/about",     label: "About" },
   { to: "/katahdin",  label: "Katahdin" },
