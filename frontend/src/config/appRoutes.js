@@ -1,6 +1,8 @@
 import { lazy } from "react";
 
 import HomePage from "../pages/HomePage";
+const CertificatesPage = lazy(() => import("../pages/CertificatesPage"));
+const LineageManagement = lazy(() => import("../pages/admin/LineageManagement"));
 const LivestockPage = lazy(() => import("../pages/LivestockPage"));
 const LivestockDetail = lazy(() => import("../pages/LivestockDetail"));
 const AboutPage = lazy(() => import("../pages/AboutPage"));
@@ -38,6 +40,7 @@ export const publicRoutes = [
   { path: "/livestock", Component: LivestockPage },
   { path: "/livestock/:id", Component: LivestockDetail },
   { path: "/about", Component: AboutPage },
+  { path: "/certificates", Component: CertificatesPage },
   { path: "/blog", Component: BlogPage },
   { path: "/katahdin", Component: KatahdinPage },
   { path: "/auctions", Component: AuctionsPage },
@@ -65,6 +68,7 @@ export const adminRoutes = [
   { path: "/admin/inventory", Component: InventoryPage },
   { path: "/admin/livestock", Component: LivestockManagement },
   { path: "/admin/nft", Component: NFTManagement },
+  { path: "/admin/certificates", Component: LineageManagement },
   { path: "/admin/orders", Component: OrderManagement },
   { path: "/admin/products", Component: ProductManagement },
   { path: "/admin/review-queue", Component: ReviewQueuePage },
