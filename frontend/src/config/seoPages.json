@@ -87,6 +87,14 @@
       "description": "Terms for using the Shiloh Ridge Farm website, placing orders and making livestock inquiries.",
       "changefreq": "yearly",
       "priority": "0.2"
+    },
+    {
+      "path": "/certificates",
+      "h1": "Livestock Certificates of Lineage & Provenance",
+      "title": "Livestock Lineage Certificates | Shiloh Ridge Farm",
+      "description": "Farm-issued Katahdin sheep lineage certificates in Maitland, Missouri. Supplement breed registration with documented pedigree and certificate verification.",
+      "changefreq": "monthly",
+      "priority": "0.7"
     }
   ]
 }
