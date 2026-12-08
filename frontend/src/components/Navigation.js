@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { to: "/products",  label: "Products" },
   { to: "/about",     label: "About" },
   { to: "/katahdin",  label: "Katahdin" },
+  { to: "/certificates", label: "Certificates" },
   { to: "/blog",      label: "Blog" },
   { to: "/auctions",  label: "Auctions" },
   { to: "/contact",   label: "Contact" },
@@ -57,7 +58,7 @@ const Navigation = () => {
           </Link>
 
           {/* Desktop nav links */}
-          <div className="hidden lg:flex items-center gap-1" data-testid="desktop-nav">
+          <div className="hidden xl:flex items-center gap-1" data-testid="desktop-nav">
             {NAV_LINKS.map(({ to, label }) => (
               <Link
                 key={to}
@@ -71,7 +72,7 @@ const Navigation = () => {
           </div>
 
           {/* Desktop utility */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden xl:flex items-center gap-1">
             {/* Dark mode */}
             <button
               onClick={toggleTheme}
@@ -130,7 +131,7 @@ const Navigation = () => {
           </div>
 
           {/* Mobile: cart badge + hamburger */}
-          <div className="lg:hidden flex items-center gap-2">
+          <div className="xl:hidden flex items-center gap-2">
             <Link
               to={isAuthenticated ? "/account/dashboard" : "/account/login"}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
@@ -170,7 +171,7 @@ const Navigation = () => {
       {/* Mobile menu */}
       {isMobileMenuOpen && (
         <div
-          className="lg:hidden border-t border-gray-100 bg-white px-4 pt-3 pb-5 space-y-1"
+          className="xl:hidden border-t border-gray-100 bg-white px-4 pt-3 pb-5 space-y-1"
           data-testid="mobile-nav"
         >
           <Link
