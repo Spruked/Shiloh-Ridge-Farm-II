@@ -1,5 +1,9 @@
 """Run from Checkout_Module_v1: python -m unittest discover -s tests."""
+import os
 import unittest
+
+# Never initialize the real checkout database while importing the app for tests.
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
