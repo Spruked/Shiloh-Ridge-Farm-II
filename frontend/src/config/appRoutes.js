@@ -1,3 +1,5 @@
+import CertificatesPage from "../pages/CertificatesPage";
+import LineageManagement from "../pages/admin/LineageManagement";
 import HomePage from "../pages/HomePage";
 import LivestockPage from "../pages/LivestockPage";
 import LivestockDetail from "../pages/LivestockDetail";
@@ -37,6 +39,7 @@ export const publicRoutes = [
   { path: "/livestock", Component: LivestockPage },
   { path: "/livestock/:id", Component: LivestockDetail },
   { path: "/about", Component: AboutPage },
+  { path: "/certificates", Component: CertificatesPage },
   { path: "/blog", Component: BlogPage },
   { path: "/katahdin", Component: KatahdinPage },
   { path: "/auctions", Component: AuctionsPage },
@@ -65,6 +68,7 @@ export const adminRoutes = [
   { path: "/admin/inventory", Component: InventoryPage },
   { path: "/admin/livestock", Component: LivestockManagement },
   { path: "/admin/nft", Component: NFTManagement },
+  { path: "/admin/certificates", Component: LineageManagement },
   { path: "/admin/orders", Component: OrderManagement },
   { path: "/admin/products", Component: ProductManagement },
   { path: "/admin/review-queue", Component: ReviewQueuePage },
