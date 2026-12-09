@@ -4,11 +4,12 @@ import Navigation from "../components/Navigation";
 import PriceTicker from "../components/PriceTicker";
 import Footer from "../components/Footer";
 import { getApiBaseUrl } from "../lib/backend";
+import farmAboutContent from "../config/farmAboutContent.json";
 
 const API = getApiBaseUrl();
 
 const AboutPage = () => {
-  const [content, setContent] = useState(null);
+  const [content, setContent] = useState(farmAboutContent);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,7 +19,7 @@ const AboutPage = () => {
   const fetchAboutContent = async () => {
     try {
       const response = await axios.get(`${API}/about`);
-      setContent(response.data);
+      setContent(response.data?.content ? response.data : farmAboutContent);
       // Save to localStorage for persistence
       localStorage.setItem('about_content', JSON.stringify(response.data));
       setLoading(false);
@@ -64,14 +65,14 @@ const AboutPage = () => {
             </div>
 
             <div className="bg-white rounded-2xl shadow-lg p-8 md:p-12 mb-12">
-              <p className="text-lg text-gray-700 leading-relaxed mb-8" data-testid="about-content">
+              <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed mb-8" data-testid="about-content">
                 {content?.content}
               </p>
 
               {content?.mission && (
                 <div className="mb-8" data-testid="about-mission-section">
                   <h2 className="text-3xl font-bold text-[#0f5132] mb-4" data-testid="about-mission-title">Our Mission</h2>
-                  <p className="text-lg text-gray-700 leading-relaxed" data-testid="about-mission">
+                  <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed" data-testid="about-mission">
                     {content.mission}
                   </p>
                 </div>
@@ -80,7 +81,7 @@ const AboutPage = () => {
               {content?.history && (
                 <div data-testid="about-history-section">
                   <h2 className="text-3xl font-bold text-[#0f5132] mb-4" data-testid="about-history-title">Our History</h2>
-                  <p className="text-lg text-gray-700 leading-relaxed" data-testid="about-history">
+                  <p className="whitespace-pre-line text-lg text-gray-700 leading-relaxed" data-testid="about-history">
                     {content.history}
                   </p>
                 </div>
@@ -154,7 +155,7 @@ const AboutPage = () => {
                   <p className="text-gray-700 leading-relaxed mb-4">
                     Shiloh Ridge Farm is a verified Katahdin sheep breeder listed in the national breeder directory on Creatures.com.
                     Katahdin sheep are a hair breed developed for superior meat quality and low-maintenance management — naturally
-                    shedding their coat each spring, parasite-resistant, and well-suited to the Missouri Ozarks climate.
+                    shedding their coat each spring, parasite-resistant, and well-suited to the seasonal conditions of Northwest Missouri.
                   </p>
                   <p className="text-gray-700 leading-relaxed">
                     We raise Katahdins focused on maternal performance, muscling, and adaptability.
