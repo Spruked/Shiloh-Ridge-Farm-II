@@ -1,0 +1,28 @@
+.manual-screenshots {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin: 14px 0 22px;
+}
+
+.manual-screenshots figure {
+  margin: 0;
+  border: 1px solid #d8ddd5;
+  border-radius: 12px;
+  background: #f8f8f5;
+  padding: 10px;
+}
+
+.manual-screenshots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.manual-screenshots figcaption {
+  padding: 9px 4px 2px;
+  color: #526055;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
