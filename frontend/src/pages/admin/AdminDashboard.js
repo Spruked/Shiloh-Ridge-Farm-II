@@ -126,6 +126,12 @@ const adminSections = [
         href: "/admin/inventory",
       },
       {
+        title: "Lineage Certificates",
+        description: "Issue and verify non-blockchain farm lineage records.",
+        icon: FileText,
+        href: "/admin/certificates",
+      },
+      {
         title: "NFT Tools",
         description: "Open the blockchain and certificate utilities if needed.",
         icon: ShieldCheck,
@@ -160,7 +166,8 @@ const AdminDashboard = ({ onLogout }) => {
             </div>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Link to="/admin/guide"><Button type="button" variant="outline">Operator Handbook</Button></Link>
             <Link to="/">
               <Button type="button" variant="outline">
                 Back To Site
