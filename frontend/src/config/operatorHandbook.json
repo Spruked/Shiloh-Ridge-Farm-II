@@ -13,7 +13,12 @@
         "Check Analytics and Accounting for unusual totals; use original records to resolve discrepancies.",
         "Open the module from its dashboard card. Return to the dashboard before changing to another workflow."
       ],
-      "caution": "Never share credentials. Log out on shared devices; a customer account is not an admin account."
+      "caution": "Never share credentials. Log out on shared devices; a customer account is not an admin account.",
+      "callouts": [
+        "Admin login",
+        "Daily Work / Website Content / Advanced Tools",
+        "Logout"
+      ]
     },
     {
       "title": "Orders and fulfillment",
@@ -25,7 +30,12 @@
         "Use Update Status only when the corresponding real-world milestone has occurred.",
         "Download the invoice for the customer or your records. Confirm the status survives reopening the page."
       ],
-      "caution": "Verify receipt of funds independently; the existing pre-order workflow does not establish card payment."
+      "caution": "Verify receipt of funds independently; the existing pre-order workflow does not establish card payment.",
+      "callouts": [
+        "Order record",
+        "Update Status",
+        "Download Invoice"
+      ]
     },
     {
       "title": "Products",
@@ -37,7 +47,12 @@
         "Set availability for ordering and save. Open the public Products page and inspect the listing and cart estimate.",
         "When stock changes, update availability rather than deleting a product that may have historical orders."
       ],
-      "caution": "Use consistent units. A per-pound price and a whole-animal price must not be substituted for each other."
+      "caution": "Use consistent units. A per-pound price and a whole-animal price must not be substituted for each other.",
+      "callouts": [
+        "Product name / price / unit",
+        "Available for ordering",
+        "Save; inspect storefront"
+      ]
     },
     {
       "title": "Livestock",
@@ -49,7 +64,12 @@
         "Upload appropriate animal photos and submit. Reopen the record and check the tag, parentage and visibility.",
         "For a sale, open Generate Bill of Sale, enter the buyer details, review the document and retain the signed copy."
       ],
-      "caution": "Do not invent parentage or expose private medical or customer data in public descriptions."
+      "caution": "Do not invent parentage or expose private medical or customer data in public descriptions.",
+      "callouts": [
+        "Add New Livestock",
+        "Tag / sire / dam",
+        "Generate Bill of Sale"
+      ]
     },
     {
       "title": "Review queue",
@@ -61,7 +81,12 @@
         "Use the available review action only after the evidence supports the identification. Reopen the affected animal record to confirm the result.",
         "If evidence is insufficient, leave it unresolved and collect another clear image or consult the farm records."
       ],
-      "caution": "An AI suggestion is not verified animal identity."
+      "caution": "An AI suggestion is not verified animal identity.",
+      "callouts": [
+        "Search temp ID or tag",
+        "Review captured evidence",
+        "Confirm reviewed record"
+      ]
     },
     {
       "title": "Mobile capture",
@@ -73,7 +98,12 @@
         "Check the pending count and connection status. If offline, retain the local queue and reconnect to sync.",
         "Return to the Review Queue for flagged items; confirm the uploaded record before removing any local evidence."
       ],
-      "caution": "A locally saved capture is not proof of server persistence; do not clear browser data while captures are pending."
+      "caution": "A locally saved capture is not proof of server persistence; do not clear browser data while captures are pending.",
+      "callouts": [
+        "Camera capture",
+        "Pending count",
+        "Sync / review"
+      ]
     },
     {
       "title": "Accounting",
@@ -85,7 +115,12 @@
         "Review Total Revenue, Total Expenses and Net Profit; search or filter the records to check the entry.",
         "Use the CSV, PDF or print export as needed. Reconcile against original receipts and payment statements."
       ],
-      "caution": "Do not delete real records merely to test the system. Avoid counting the same sale or receipt twice."
+      "caution": "Do not delete real records merely to test the system. Avoid counting the same sale or receipt twice.",
+      "callouts": [
+        "Record New Expense or Revenue",
+        "Amount / date / description",
+        "CSV / PDF / Print"
+      ]
     },
     {
       "title": "Farm pricing",
@@ -97,7 +132,12 @@
         "Review the resulting markup and margin. Compare the units and assumptions before using the result.",
         "Save and reopen the pricing record; update the actual product price separately if needed."
       ],
-      "caution": "Market data is a reference, not a guaranteed sale price. Do not use stale or unverified quotes as current."
+      "caution": "Market data is a reference, not a guaranteed sale price. Do not use stale or unverified quotes as current.",
+      "callouts": [
+        "Species / pricing type / unit",
+        "Market / farm / processing cost",
+        "Markup / margin"
+      ]
     },
     {
       "title": "Analytics",
@@ -109,7 +149,12 @@
         "Investigate owner attention items in their source module before making a decision.",
         "Cross-check missing or inconsistent totals against Accounting, Inventory, Orders and Sales."
       ],
-      "caution": "Analytics aggregates source data; it does not replace accounting reconciliation."
+      "caution": "Analytics aggregates source data; it does not replace accounting reconciliation.",
+      "callouts": [
+        "Refresh analytics",
+        "Revenue / inventory / sales",
+        "Owner Attention Queue"
+      ]
     },
     {
       "title": "Customers",
@@ -121,7 +166,12 @@
         "Use the displayed information to resolve the customer request. Do not confuse website accounts with sales customer records.",
         "Delete an account only with authority and after reviewing its record-retention implications; verify the result."
       ],
-      "caution": "Never print or share a list of personal customer information unnecessarily."
+      "caution": "Never print or share a list of personal customer information unnecessarily.",
+      "callouts": [
+        "Customer Accounts",
+        "Profile details",
+        "Delete Account only if authorized"
+      ]
     },
     {
       "title": "Contacts",
@@ -133,7 +183,12 @@
         "Use the available status action to reflect actual handling. Confirm the saved status.",
         "If the inquiry becomes an order or sale, create the corresponding record through the appropriate module."
       ],
-      "caution": "A contact status is not an order or payment."
+      "caution": "A contact status is not an order or payment.",
+      "callouts": [
+        "Contact Submissions",
+        "Contact Details",
+        "Update status"
+      ]
     },
     {
       "title": "About page",
@@ -145,7 +200,12 @@
         "Submit the changes and open the public About page.",
         "Refresh in a separate session to verify the update is visible to visitors."
       ],
-      "caution": "Do not insert credentials or private records into public content."
+      "caution": "Do not insert credentials or private records into public content.",
+      "callouts": [
+        "Page Title / Main Content",
+        "Mission Statement / History",
+        "Save; open About"
+      ]
     },
     {
       "title": "Blog",
@@ -157,7 +217,12 @@
         "Save the changes and open the public Blog page.",
         "Check the article text, dates and links on mobile and desktop before announcing it."
       ],
-      "caution": "Do not publish draft text, unsupported claims or private customer information."
+      "caution": "Do not publish draft text, unsupported claims or private customer information.",
+      "callouts": [
+        "Blog Posts",
+        "Title / author / date / tags",
+        "Save; open Blog"
+      ]
     },
     {
       "title": "Settings",
@@ -169,7 +234,12 @@
         "Verify the related service using an approved test. A saved key alone does not establish working integration.",
         "Use Change Admin Password with the current password, new password and confirmation; log out and verify the new password."
       ],
-      "caution": "If locked out, use the documented host-side recovery procedure. Do not expose the old or new password."
+      "caution": "If locked out, use the documented host-side recovery procedure. Do not expose the old or new password.",
+      "callouts": [
+        "API Keys & Settings",
+        "Save intended setting",
+        "Change Admin Password"
+      ]
     },
     {
       "title": "Sales",
@@ -181,7 +251,12 @@
         "Select sale items, quantity and unit price; add each item, review tax and discount, and submit.",
         "Reopen the sale, update payment status only after receipt and export CSV/PDF as needed. Reconcile with Accounting."
       ],
-      "caution": "Avoid duplicate revenue entries. Verify whether a sale has already been recorded before creating another."
+      "caution": "Avoid duplicate revenue entries. Verify whether a sale has already been recorded before creating another.",
+      "callouts": [
+        "Add New Customer",
+        "Create New Sale / Sale Items",
+        "Update payment status"
+      ]
     },
     {
       "title": "Inventory and health",
@@ -193,7 +268,12 @@
         "To record a health event, select the animal, open Add Health Record, enter date, type, description, veterinarian, cost and notes; save.",
         "Search, filter and export inventory as required. Cross-check the physical tag against the public livestock record."
       ],
-      "caution": "The operational inventory and public livestock modules may store separate records. Verify both rather than assuming automatic synchronization."
+      "caution": "The operational inventory and public livestock modules may store separate records. Verify both rather than assuming automatic synchronization.",
+      "callouts": [
+        "Add Inventory Item",
+        "Add Health Record",
+        "CSV / PDF / Print"
+      ]
     },
     {
       "title": "Farm lineage certificates",
@@ -205,7 +285,12 @@
         "Check the review confirmation and select Issue lineage certificate. Open the issued record and use Print / Save PDF; arrange the authorized farm signature.",
         "Verify the certificate number on the public Certificates page. Compare the stored fingerprint and details with the printed document."
       ],
-      "caution": "This existing workflow is not yet the commercial breeder portal. Paid issuance, ten designs, lifetime transfers, CertSig registration and customer libraries are not confirmed."
+      "caution": "This existing workflow is not yet the commercial breeder portal. Paid issuance, ten designs, lifetime transfers, CertSig registration and customer libraries are not confirmed.",
+      "callouts": [
+        "Select animal / Design",
+        "Review confirmation / Issue",
+        "Print / Save PDF"
+      ]
     },
     {
       "title": "NFT tools",
@@ -217,7 +302,12 @@
         "If authorized, use the mint control and verify the resulting transaction and token against the actual blockchain.",
         "For a conventional farm lineage certificate, use Lineage Certificates instead; no NFT is needed."
       ],
-      "caution": "The presence of a mint button does not establish working minting or CertSig registration. Never disclose a private key."
+      "caution": "The presence of a mint button does not establish working minting or CertSig registration. Never disclose a private key.",
+      "callouts": [
+        "Minted NFTs / available livestock",
+        "Check wallet and network",
+        "Verify transaction"
+      ]
     },
     {
       "title": "Backups and incident recovery",
@@ -229,7 +319,12 @@
         "Check the actual record after reconnecting. If it is absent, report the failure with a redacted screenshot and record identifier.",
         "Request host-side recovery or rollback from the technical administrator. Verify the restored records before reopening service."
       ],
-      "caution": "Never commit customer data, backups, API keys or private vault records. This handbook does not authorize live database restoration or deployment."
+      "caution": "Never commit customer data, backups, API keys or private vault records. This handbook does not authorize live database restoration or deployment.",
+      "callouts": [
+        "Backup check",
+        "Record incident evidence",
+        "Verify recovery"
+      ]
     }
   ]
 }
