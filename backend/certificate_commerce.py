@@ -171,16 +171,64 @@ def create_certificate_commerce_router(
         )
         return {"checkout_url": session["url"], "session_id": session["id"], "amount_cents": ISSUANCE_PRICE_CENTS, "currency": "usd"}
 
+    @router.post("/demo", status_code=201)
+    async def create_demo_certificate(payload: CheckoutRequest, customer=Depends(verify_customer_token)):
+        """Create a locally signed, clearly marked demonstration certificate without payment."""
+        if payload.design not in DESIGNS:
+            raise HTTPException(status_code=400, detail="Choose one of the ten available certificate designs.")
+        try:
+            get_public_key()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail="CertSig signing key is not initialized.") from exc
+
+        account = customer["account"]
+        snapshot = make_snapshot(payload.model_dump())
+        snapshot.update({
+            "breeder_name": payload.breeder_name,
+            "farm_name": payload.farm_name,
+            "farm_logo": payload.farm_logo,
+            "owner": payload.owner.strip() or payload.breeder_name,
+        })
+        certificate_id = "SRF-DEMO-" + uuid.uuid4().hex[:16].upper()
+        issued = _utcnow()
+        record = {
+            "certificate": certificate_id,
+            "issued": issued,
+            "design": payload.design,
+            "snapshot": snapshot,
+            "current_owner_id": account["id"],
+            "current_owner_email": account["email"].lower(),
+            "status": "demo",
+            "demo": True,
+        }
+        record["hash"] = digest_certificate(record)
+        record["certsig"] = sign_certificate(record)
+        await db.commercial_certificates.insert_one({**record, "_id": certificate_id})
+        event = _sign_revision({
+            "id": f"demo:{certificate_id}",
+            "certificate": certificate_id,
+            "from_owner": account["email"].lower(),
+            "from_owner_id": account["id"],
+            "to_owner": account["email"].lower(),
+            "to_owner_id": account["id"],
+            "recorded_at": issued,
+            "source": "demo_certificate_created",
+        }, sign_ownership_revision)
+        await db.certificate_ownership_events.insert_one({**event, "_id": event["id"]})
+        return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash", "certsig", "demo")}
+
     @router.post("/customer/certificates/{certificate}/regenerate/checkout")
     async def regenerate_certificate_checkout(certificate: str, customer=Depends(verify_customer_token)):
-        stripe_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
-        if not stripe_key:
-            raise HTTPException(status_code=503, detail="Card checkout is not configured.")
         owner_id = customer["account"]["id"]
         cert_id = certificate.strip().upper()
         cert = await db.commercial_certificates.find_one({"_id": cert_id, "current_owner_id": owner_id}, {"_id": 0})
         if not cert:
             raise HTTPException(status_code=404, detail="Certificate is not owned by this account.")
+        if cert.get("demo"):
+            raise HTTPException(status_code=409, detail="Demo certificates cannot be regenerated as paid records. Complete paid checkout to issue a commercial certificate.")
+        stripe_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+        if not stripe_key:
+            raise HTTPException(status_code=503, detail="Card checkout is not configured.")
         request_id = str(uuid.uuid4())
         request_doc = {"id": request_id, "certificate": cert_id, "customer_id": owner_id, "status": "checkout_pending", "created_at": _utcnow()}
         await db.certificate_regeneration_requests.insert_one({**request_doc, "_id": request_id})
@@ -375,7 +423,8 @@ def create_certificate_commerce_router(
             raise HTTPException(status_code=409, detail="Certificate record integrity check failed.")
         if not verify_signature(record):
             raise HTTPException(status_code=409, detail="Certificate CertSig signature verification failed.")
-        return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash", "certsig")}
+        fields = ("certificate", "issued", "design", "snapshot", "hash", "certsig")
+        return {key: record[key] for key in fields + (("demo",) if record.get("demo") else ())}
 
     @router.get("/certsig/public-key")
     async def certsig_public_key():
@@ -458,6 +507,8 @@ def create_certificate_commerce_router(
         cert = await db.commercial_certificates.find_one({"_id": cert_id, "current_owner_id": owner_id}, {"_id": 0})
         if not cert:
             raise HTTPException(status_code=404, detail="Certificate is not owned by this account.")
+        if cert.get("demo"):
+            raise HTTPException(status_code=409, detail="Demo certificates cannot be transferred. Complete paid checkout to issue an ownership-transferable certificate.")
         recipient_email = str(payload.recipient_email).lower()
         recipient = await db.customer_accounts.find_one({"email": recipient_email}, {"_id": 0, "id": 1})
         if not recipient:

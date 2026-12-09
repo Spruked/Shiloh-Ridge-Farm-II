@@ -248,6 +248,7 @@ function CustomerDashboardPage() {
         issued: certificate.issued,
         hash: certificate.hash,
         certsig: certificate.certsig,
+        demo: Boolean(certificate.demo),
         commercial: Boolean(certificate.snapshot?.farm_name),
       }, true, history));
       printWindow.document.close();
@@ -361,7 +362,7 @@ function CustomerDashboardPage() {
         <Card className="mt-6 border-stone-200 shadow-md">
           <CardHeader>
             <CardTitle className="text-[#0f5132]">Certificate library and lifetime ownership</CardTitle>
-            <CardDescription>Paid certificates appear after the payment provider confirms payment. Transfers are recorded when the recipient accepts.</CardDescription>
+            <CardDescription>Paid certificates appear after the payment provider confirms payment. Demo certificates are visibly marked and are not transferable. Transfers are recorded when the recipient accepts.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {checkoutNotice && <Alert><AlertDescription>{checkoutNotice}</AlertDescription></Alert>}
@@ -370,9 +371,9 @@ function CustomerDashboardPage() {
               <Button onClick={() => acceptTransfer(transfer.id)} className="bg-[#0f5132]">Accept transfer</Button>
             </div>)}
             {certificates.length === 0 ? <Alert><AlertDescription>No certificates are linked to this account yet. <Link className="underline" to="/certificates">Browse certificate designs</Link>.</AlertDescription></Alert> : certificates.map(cert => <div key={cert.certificate} className="rounded-xl bg-stone-50 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#0f5132]">{cert.certificate}</p><p>{cert.snapshot?.name} · {cert.snapshot?.tag}</p><p className="text-sm text-stone-600">{cert.design} · issued {new Date(cert.issued).toLocaleDateString()}</p></div><div className="flex gap-4"><Link className="underline text-[#0f5132]" to={`/certificates?serial=${encodeURIComponent(cert.certificate)}`}>Verify / view</Link><button type="button" className="underline text-[#0f5132]" onClick={() => printCertificate(cert)}>Print / Save PDF</button></div></div>
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#0f5132]">{cert.certificate}{cert.demo && <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">DEMO · NOT PAID</span>}</p><p>{cert.snapshot?.name} · {cert.snapshot?.tag}</p><p className="text-sm text-stone-600">{cert.design} · issued {new Date(cert.issued).toLocaleDateString()}</p></div><div className="flex gap-4"><Link className="underline text-[#0f5132]" to={`/certificates?serial=${encodeURIComponent(cert.certificate)}`}>Verify / view</Link><button type="button" className="underline text-[#0f5132]" onClick={() => printCertificate(cert)}>Print / Save PDF</button></div></div>
               <ol className="mt-3 space-y-1 text-sm text-stone-600">{(ownershipHistory[cert.certificate] || []).map(event => <li key={event.id}>{new Date(event.recorded_at).toLocaleDateString()}: {event.source === "certificate_issued" ? `Certificate issued to ${event.to_owner}` : event.source === "verified_paid_regeneration" ? `Signed certificate regenerated from ${event.previous_certificate}` : `${event.from_owner} → ${event.to_owner}`} · {event.signature_status === "verified" ? "signed and verified" : event.signature_status === "legacy_unsigned" ? "legacy unsigned entry" : "signature unavailable"}</li>)}</ol>
-              <div className="mt-4 flex flex-wrap gap-2"><Input type="email" value={recipientEmails[cert.certificate] || ""} onChange={event => setRecipientEmails(current => ({ ...current, [cert.certificate]: event.target.value }))} placeholder="New owner's customer account email" className="max-w-md"/><Button variant="outline" onClick={() => requestTransfer(cert.certificate)}>Pay $10 and request transfer</Button><Button variant="outline" onClick={() => regenerateCertificate(cert.certificate)}>Regenerate signed certificate · $10</Button></div>
+              {!cert.demo && <div className="mt-4 flex flex-wrap gap-2"><Input type="email" value={recipientEmails[cert.certificate] || ""} onChange={event => setRecipientEmails(current => ({ ...current, [cert.certificate]: event.target.value }))} placeholder="New owner's customer account email" className="max-w-md"/><Button variant="outline" onClick={() => requestTransfer(cert.certificate)}>Pay $10 and request transfer</Button><Button variant="outline" onClick={() => regenerateCertificate(cert.certificate)}>Regenerate signed certificate · $10</Button></div>}
             </div>)}
           </CardContent>
         </Card>

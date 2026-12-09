@@ -2424,6 +2424,8 @@ def _lineage_digest(record):
     payload = {key: record[key] for key in ("certificate", "issued", "design", "snapshot")}
     if record.get("parent_certificate"):
         payload["parent_certificate"] = record["parent_certificate"]
+    if record.get("demo"):
+        payload["demo"] = True
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
 
 @api_router.post("/lineage-certificates", status_code=201)

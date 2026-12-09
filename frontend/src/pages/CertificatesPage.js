@@ -44,17 +44,19 @@ export default function CertificatesPage() {
     reader.readAsDataURL(file);
   }
 
-  async function startCheckout(event) {
+  async function createDemoCertificate(event) {
     event.preventDefault();
     setCheckoutMessage("");
     if (!isAuthenticated) { navigate("/account/login?next=/certificates"); return; }
     setBusy(true);
     try {
-      const { data } = await axios.post(API + "/certificate-commerce/checkout", { ...form, design }, { headers: { Authorization: `Bearer ${token}` } });
-      if (!data?.checkout_url) throw new Error("The payment provider did not return a checkout link.");
-      window.location.assign(data.checkout_url);
+      const { data } = await axios.post(API + "/certificate-commerce/demo", { ...form, design }, { headers: { Authorization: `Bearer ${token}` } });
+      const verified = await axios.get(API + "/certificate-commerce/verify/" + encodeURIComponent(data.certificate));
+      setCheckoutMessage(`Demo certificate ${data.certificate} was created, cryptographically verified, and saved to your account. It is not a paid commercial issuance and cannot be transferred.`);
+      setSerial(data.certificate);
+      setRecord(verified.data);
     } catch (e) {
-      setCheckoutMessage(e.response?.data?.detail || e.message || "Checkout is unavailable.");
+      setCheckoutMessage(e.response?.data?.detail || e.message || "Certificate generation is unavailable.");
     } finally { setBusy(false); }
   }
 
@@ -88,7 +90,7 @@ export default function CertificatesPage() {
         {profile && <p className="text-sm text-stone-600">Signed in as {profile.full_name || profile.email}</p>}
       </header>
 
-      <form onSubmit={startCheckout} className="space-y-8">
+      <form onSubmit={createDemoCertificate} className="space-y-8">
         <section className="bg-white rounded-xl p-6 space-y-4">
           <h2 className="text-2xl font-serif text-green-950">1. Breeder and farm identity</h2>
           <p className="text-stone-600">This identity is printed as the animal’s breeder. It is not replaced by Shiloh Ridge Farm.</p>
@@ -111,10 +113,10 @@ export default function CertificatesPage() {
         </section>
 
         <section className="bg-white rounded-xl p-6 space-y-4">
-          <h2 className="text-2xl font-serif text-green-950">4. Pay and receive your signed certificate</h2>
-          <p>Price: <strong>$25.00</strong>. Stripe collects payment securely. The certificate is created only after Stripe confirms the paid checkout and is then saved to your account library. Download or print the two-page certificate from your library.</p>
-          <p className="text-sm text-stone-600">The reverse has six printed ownership-transfer entries. The digital account ledger has no transfer-entry limit. Request a verified account transfer or paid certificate regeneration for $10.</p>
-          <button type="submit" disabled={busy || !isAuthenticated} className="rounded bg-green-900 px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Opening secure checkout…" : isAuthenticated ? "Create signed certificate · $25.00" : "Create an account or sign in first"}</button>
+          <h2 className="text-2xl font-serif text-green-950">4. Generate a demo certificate</h2>
+          <p className="rounded border border-amber-300 bg-amber-50 p-4 text-amber-950"><strong>Free demo mode.</strong> This creates a locally signed, watermarked sample in your account without opening checkout or charging a payment method. Demo certificates are for preview and print testing; they do not represent paid issuance, transferable ownership, or registry validation.</p>
+          <p className="text-sm text-stone-600">The demo includes both print sides and six printed transfer spaces. Paid commercial issuance remains $25; paid ownership transfer and regeneration remain $10 when checkout is enabled.</p>
+          <button type="submit" disabled={busy || !isAuthenticated} className="rounded bg-green-900 px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Creating signed demo…" : isAuthenticated ? "Generate free demo certificate" : "Create an account or sign in first"}</button>
           {checkoutMessage && <p role="alert" className="text-red-800">{checkoutMessage}</p>}
         </section>
       </form>
@@ -124,7 +126,7 @@ export default function CertificatesPage() {
         <p>Verification checks the stored certificate fingerprint and local Ed25519 signature against the service’s trusted signing key. It does not independently validate registry status, pedigree, health, or legal title.</p>
         <form onSubmit={verify} className="flex flex-wrap gap-3"><label className="flex-1 min-w-[220px]">Certificate number<input required className="block w-full border rounded p-3" value={serial} onChange={e=>setSerial(e.target.value)} placeholder="SRF-LIN-… or SRF-OWN-…" maxLength={64}/></label><button disabled={busy} className="self-end bg-green-900 text-white rounded px-5 py-3">{busy ? "Checking…" : "Verify record"}</button></form>
         {message && <p role="status">{message}</p>}
-        {record && <div><p className="font-semibold text-green-900">Signed record verified: {record.certificate}</p><iframe title="Verified certificate" sandbox="" srcDoc={certificateDocument(record.design,{...record.snapshot,certificate:record.certificate,issued:record.issued,hash:record.hash,certsig:record.certsig,commercial:Boolean(record.snapshot?.farm_name)},true)} className="w-full border" style={{height:1220}}/></div>}
+        {record && <div><p className="font-semibold text-green-900">{record.demo ? "Signed demo record" : "Signed record verified"}: {record.certificate}</p><iframe title="Verified certificate" sandbox="" srcDoc={certificateDocument(record.design,{...record.snapshot,certificate:record.certificate,issued:record.issued,hash:record.hash,certsig:record.certsig,demo:Boolean(record.demo),commercial:Boolean(record.snapshot?.farm_name)},true)} className="w-full border" style={{height:1220}}/></div>}
       </section>
     </main>
     <Footer/>
