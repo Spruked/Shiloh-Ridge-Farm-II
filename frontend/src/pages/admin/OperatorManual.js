@@ -13,12 +13,13 @@ async function saveHandbook() {
       const response = await fetch(screenshot.src);
       if (!response.ok) return;
       const blob = await response.blob();
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
       screenshotData.set(screenshot.src, dataUrl);
     } catch (_) { /* Keep the handbook readable when a screenshot file is unavailable. */ }
   })));
@@ -62,7 +63,7 @@ async function saveHandbook() {
       const dimensions = pdf.getImageProperties(data);
       const imageHeight = width * dimensions.height / dimensions.width;
       if (y + imageHeight > H - 64) page("OPERATOR HANDBOOK | SCREENSHOT CONTINUED");
-      pdf.addImage(data,"PNG",left,y,width,imageHeight);
+      pdf.addImage(data,"JPEG",left,y,width,imageHeight);
       y += imageHeight + 8;
       textBlock(screenshot.caption,9,"normal","#536157");
     }
