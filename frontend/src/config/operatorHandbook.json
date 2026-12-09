@@ -1,7 +1,7 @@
 {
   "title": "Shiloh Ridge Farm Operator Handbook",
   "edition": "Source-reviewed edition | December 2026",
-  "scope": "Prepared from the lineage-certificates-integrated source. Procedures are source-based; live deployment, screenshots and end-to-end operation have not been verified.",
+  "scope": "Procedures use current module behavior. The certificate chapter includes annotated captures of the running development application. Stripe payment requires deployment credentials and was not charged or live-end-to-end verified.",
   "chapters": [
     {
       "title": "Start of day",
@@ -282,14 +282,21 @@
       "steps": [
         "Select a known animal from the livestock list and choose an available certificate design.",
         "Review the identity and both parents in the preview. Correct the source animal record before authorizing issuance.",
-        "Check the review confirmation and select Issue lineage certificate. Open the issued record and use Print / Save PDF; arrange the authorized farm signature.",
-        "Verify the certificate number on the public Certificates page. Compare the stored fingerprint and details with the printed document."
+        "Check the review confirmation and select Issue lineage certificate. The server creates the local CertSig Ed25519 signature when the signing key is configured.",
+        "Use Print / Save PDF to export the certificate. Verify the certificate number, SHA-256 fingerprint and CertSig signature on the public Certificates page."
       ],
-      "caution": "This existing workflow is not yet the commercial breeder portal. Paid issuance, ten designs, lifetime transfers, CertSig registration and customer libraries are not confirmed.",
+      "caution": "The customer certificate center charges $25 for issuance and $10 for a transfer request. Stripe keys and webhook signing secret are required for checkout; the private Ed25519 key must remain in the ignored vault secrets folder.",
       "callouts": [
         "Select animal / Design",
         "Review confirmation / Issue",
         "Print / Save PDF"
+      ],
+      "screenshots": [
+        {
+          "src": "/handbook-screenshots/certificate-purchase-center.png",
+          "alt": "Running public certificate center showing ten designs, an unissued specimen, the animal selector and the $25 purchase control.",
+          "caption": "Public certificate center. Ten designs and the unissued specimen are visible above the livestock selector and $25 Stripe checkout control. Checkout was not submitted for this capture."
+        }
       ]
     },
     {
@@ -302,7 +309,7 @@
         "If authorized, use the mint control and verify the resulting transaction and token against the actual blockchain.",
         "For a conventional farm lineage certificate, use Lineage Certificates instead; no NFT is needed."
       ],
-      "caution": "The presence of a mint button does not establish working minting or CertSig registration. Never disclose a private key.",
+      "caution": "The NFT workflow is separate from the farm's local CertSig signing service. Never disclose a private key.",
       "callouts": [
         "Minted NFTs / available livestock",
         "Check wallet and network",

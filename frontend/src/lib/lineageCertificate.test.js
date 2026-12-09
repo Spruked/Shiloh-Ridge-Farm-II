@@ -13,11 +13,18 @@ describe("canonical lineage certificate renderer", () => {
       expect(html).not.toContain("<script>alert(1)</script>");
     });
   });
-  test("issued records keep their hash and require a signature", () => {
-    const html = certificateDocument("heritage", { name:"Animal", certificate:"SRF-LIN-TEST", hash:"abcd" }, true);
+  test("issued records show their hash and local CertSig identity", () => {
+    const html = certificateDocument("heritage", { name:"Animal", certificate:"SRF-LIN-TEST", hash:"abcd", certsig:{algorithm:"Ed25519",key_id:"key-123",signature:"signed-data"} }, true);
     expect(html).toContain("SRF-LIN-TEST");
     expect(html).toContain("Record SHA-256: abcd");
-    expect(html).toContain("FARM RECORD · SIGNATURE REQUIRED");
+    expect(html).toContain("CertSig Ed25519");
+    expect(html).toContain("FARM RECORD · CERTSIG SIGNED");
+  });
+  test("ownership ledger export is a second printable page", () => {
+    const html = certificateDocument("heritage", { name:"Animal", certificate:"SRF-OWN-TEST" }, true, [{recorded_at:"2026-12-09T12:00:00Z",from_owner:"Farm",to_owner:"Customer",source:"verified Stripe purchase"}]);
+    expect(html).toContain("Lifetime ownership record");
+    expect(html).toContain("Farm → Customer");
+    expect(html).toContain("page-break-before:always");
   });
   test("unknown templates fail closed", () => {
     expect(() => certificateDocument("unknown", {})).toThrow("Unknown design");

@@ -21,6 +21,8 @@ export default function LineageManagement() {
   const [design, setDesign] = useState("heritage");
   const [issued, setIssued] = useState(null);
   const [records, setRecords] = useState([]);
+  const [purchases, setPurchases] = useState([]);
+  const [transfers, setTransfers] = useState([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -28,9 +30,11 @@ export default function LineageManagement() {
   useEffect(() => {
     axios.get(API + "/livestock").then(r => setAnimals(r.data)).catch(() => setMessage("Unable to load livestock."));
     axios.get(API + "/lineage-certificates", {headers: adminAuthHeader()}).then(r => setRecords(r.data)).catch(() => setMessage("Certificate service unavailable. The preview can still be reviewed."));
+    axios.get(API + "/certificate-commerce/admin/purchases", {headers: adminAuthHeader()}).then(r => setPurchases(r.data)).catch(() => {});
+    axios.get(API + "/certificate-commerce/admin/transfers", {headers: adminAuthHeader()}).then(r => setTransfers(r.data)).catch(() => {});
   }, []);
   const animal = animals.find(a => String(a.id || a._id) === id);
-  const values = issued ? {...issued.snapshot, certificate: issued.certificate, issued: issued.issued, hash: issued.hash} : draft(animal);
+  const values = issued ? {...issued.snapshot, certificate: issued.certificate, issued: issued.issued, hash: issued.hash, certsig: issued.certsig} : draft(animal);
   async function issue() {
     setBusy(true); setMessage("");
     try {
@@ -43,7 +47,7 @@ export default function LineageManagement() {
     <div className="mx-auto max-w-7xl space-y-5">
       <Link className="text-green-800 underline" to="/admin/dashboard">Back to administration</Link>
       <h1 className="text-3xl font-serif text-green-950">Livestock Lineage Certificates</h1>
-      <p>Farm-issued documentation, independent of NFT minting. Review the livestock record before issuance. The certificate requires an authorized farm signature.</p>
+      <p>Farm-issued documentation, independent of NFT minting. Review the source livestock record before issuance. New records receive the farm's local CertSig Ed25519 signature.</p>
       {message && <p role="alert" className="rounded bg-amber-100 p-3">{message}</p>}
       <div className="flex flex-wrap gap-4 items-end">
         <label>Livestock<select className="block border rounded p-2" value={id} onChange={e => {setId(e.target.value);setIssued(null);setConfirmed(false);}}>
@@ -60,6 +64,14 @@ export default function LineageManagement() {
       <button className="rounded bg-green-900 text-white p-3 disabled:opacity-50" disabled={!animal || !confirmed || busy || Boolean(issued)} onClick={issue}>{busy ? "Issuing..." : "Issue lineage certificate"}</button>
       <h2 className="text-xl font-semibold">Issued records</h2>
       {records.map(r => <button className="block underline text-green-900" key={r.certificate} onClick={() => {setIssued(r);setConfirmed(false);}}>{r.snapshot?.tag} — {r.certificate}</button>)}
+      <section className="space-y-3 rounded-xl bg-white p-5">
+        <h2 className="text-xl font-semibold">Commercial certificate purchases</h2>
+        {purchases.length === 0 ? <p>No paid certificate orders are recorded.</p> : purchases.map(p => <div key={p.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm"><span>{p.snapshot?.tag} · {p.customer_email} · {p.design}</span><span>${(p.amount_total / 100).toFixed(2)} · {p.status}{p.certificate ? ` · ${p.certificate}` : ""}</span></div>)}
+      </section>
+      <section className="space-y-3 rounded-xl bg-white p-5">
+        <h2 className="text-xl font-semibold">Lifetime ownership transfer requests</h2>
+        {transfers.length === 0 ? <p>No transfer requests are recorded.</p> : transfers.map(t => <div key={t.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm"><span>{t.certificate} · {t.from_owner_email} → {t.to_owner_email}</span><span>{t.status}{t.amount_total ? ` · $${(t.amount_total / 100).toFixed(2)}` : ""}</span></div>)}
+      </section>
     </div>
   </section>;
 }

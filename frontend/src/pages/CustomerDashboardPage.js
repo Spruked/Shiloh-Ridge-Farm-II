@@ -14,12 +14,18 @@ import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { useCustomerAuth } from "../CustomerAuthContext";
 import { getApiBaseUrl } from "../lib/backend";
+import { certificateDocument } from "../lib/lineageCertificate";
 
 const API = getApiBaseUrl();
 
 function CustomerDashboardPage() {
   const { token, profile, isAuthenticated, authLoading, logout, updateProfile, uploadProfilePhoto } = useCustomerAuth();
   const [orders, setOrders] = useState([]);
+  const [certificates, setCertificates] = useState([]);
+  const [ownershipHistory, setOwnershipHistory] = useState({});
+  const [incomingTransfers, setIncomingTransfers] = useState([]);
+  const [recipientEmails, setRecipientEmails] = useState({});
+  const [checkoutNotice, setCheckoutNotice] = useState("");
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -49,15 +55,27 @@ function CustomerDashboardPage() {
     let cancelled = false;
     async function fetchOrders() {
       try {
-        const response = await fetch(`${API}/customer/orders`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.detail || "Unable to load orders");
-        }
+        const headers = { Authorization: `Bearer ${token}` };
+        const [ordersResponse, certificatesResponse, transfersResponse] = await Promise.all([
+          fetch(`${API}/customer/orders`, { headers }),
+          fetch(`${API}/certificate-commerce/customer/certificates`, { headers }),
+          fetch(`${API}/certificate-commerce/customer/transfers`, { headers }),
+        ]);
+        const [ordersData, certificatesData, transfersData] = await Promise.all([
+          ordersResponse.json(), certificatesResponse.json(), transfersResponse.json(),
+        ]);
+        if (!ordersResponse.ok) throw new Error(ordersData.detail || "Unable to load orders");
         if (!cancelled) {
-          setOrders(data);
+          setOrders(ordersData);
+          if (certificatesResponse.ok) {
+            setCertificates(certificatesData);
+            const histories = await Promise.all(certificatesData.map(async certificate => {
+              const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate.certificate)}/ownership`, { headers });
+              return [certificate.certificate, response.ok ? await response.json() : []];
+            }));
+            if (!cancelled) setOwnershipHistory(Object.fromEntries(histories));
+          }
+          if (transfersResponse.ok) setIncomingTransfers(transfersData);
         }
       } catch (error) {
         if (!cancelled) {
@@ -74,6 +92,40 @@ function CustomerDashboardPage() {
     return () => {
       cancelled = true;
     };
+  }, [token]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
+    if (params.get("certificate_checkout") === "cancelled" || params.get("transfer_checkout") === "cancelled") {
+      setCheckoutNotice("Checkout was cancelled. No payment was confirmed.");
+      return;
+    }
+    if (!token || !sessionId) return;
+    let cancelled = false;
+    async function checkPayment() {
+      for (let attempt = 0; attempt < 30 && !cancelled; attempt += 1) {
+        try {
+          const response = await fetch(`${API}/certificate-commerce/customer/checkout/${encodeURIComponent(sessionId)}`, { headers: { Authorization: `Bearer ${token}` } });
+          const result = await response.json();
+          if (response.ok && ["paid_issued", "pending", "payment_review", "expired"].includes(result.status)) {
+            if (result.status === "paid_issued") setCheckoutNotice(`Payment confirmed. Certificate ${result.certificate} is now in your library.`);
+            else if (result.status === "pending") setCheckoutNotice(`Payment confirmed for ${result.certificate}. The new owner can accept the transfer from their customer account.`);
+            else if (result.status === "payment_review") setCheckoutNotice("Payment needs farm review. Please contact Shiloh Ridge Farm before paying again.");
+            else setCheckoutNotice("The hosted checkout expired before payment was confirmed.");
+            if (result.status === "paid_issued") {
+              const libraryResponse = await fetch(`${API}/certificate-commerce/customer/certificates`, { headers: { Authorization: `Bearer ${token}` } });
+              if (libraryResponse.ok && !cancelled) setCertificates(await libraryResponse.json());
+            }
+            return;
+          }
+        } catch (_) { /* Continue checking the signed provider result. */ }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      if (!cancelled) setCheckoutNotice("Payment confirmation is still processing. Refresh this page shortly; certificates appear only after provider confirmation.");
+    }
+    checkPayment();
+    return () => { cancelled = true; };
   }, [token]);
 
   const activeOrders = useMemo(
@@ -128,6 +180,66 @@ function CustomerDashboardPage() {
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function requestTransfer(certificate) {
+    const recipient_email = (recipientEmails[certificate] || "").trim();
+    if (!recipient_email) return;
+    try {
+      const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate)}/transfers`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient_email }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not request transfer");
+      if (data.checkout_url) { window.location.assign(data.checkout_url); return; }
+      toast.success("Transfer request is already awaiting the new owner's acceptance.");
+      setRecipientEmails(current => ({ ...current, [certificate]: "" }));
+    } catch (error) { toast.error(error.message); }
+  }
+
+  async function acceptTransfer(requestId) {
+    try {
+      const response = await fetch(`${API}/certificate-commerce/customer/transfers/${encodeURIComponent(requestId)}/accept`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not accept transfer");
+      toast.success(`Ownership record updated for ${data.certificate}`);
+      setIncomingTransfers(current => current.filter(item => item.id !== requestId));
+      const libraryResponse = await fetch(`${API}/certificate-commerce/customer/certificates`, { headers: { Authorization: `Bearer ${token}` } });
+      if (libraryResponse.ok) {
+        const library = await libraryResponse.json();
+        setCertificates(library);
+        const events = await Promise.all(library.map(async certificate => {
+          const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate.certificate)}/ownership`, { headers: { Authorization: `Bearer ${token}` } });
+          return [certificate.certificate, response.ok ? await response.json() : []];
+        }));
+        setOwnershipHistory(Object.fromEntries(events));
+      }
+    } catch (error) { toast.error(error.message); }
+  }
+
+  async function printCertificate(certificate) {
+    try {
+      const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate.certificate)}/ownership`, { headers: { Authorization: `Bearer ${token}` } });
+      const history = await response.json();
+      if (!response.ok) throw new Error(history.detail || "Could not load ownership history");
+      const printWindow = window.open("", "_blank");
+      if (!printWindow) throw new Error("Allow pop-ups to print or save the certificate PDF.");
+      printWindow.opener = null;
+      printWindow.document.open();
+      printWindow.document.write(certificateDocument(certificate.design, {
+        ...certificate.snapshot,
+        certificate: certificate.certificate,
+        issued: certificate.issued,
+        hash: certificate.hash,
+        certsig: certificate.certsig,
+      }, true, history));
+      printWindow.document.close();
+      printWindow.focus();
+      window.setTimeout(() => printWindow.print(), 250);
+    } catch (error) { toast.error(error.message); }
   }
 
   return (
@@ -232,6 +344,24 @@ function CustomerDashboardPage() {
             </Card>
           </div>
         </div>
+        <Card className="mt-6 border-stone-200 shadow-md">
+          <CardHeader>
+            <CardTitle className="text-[#0f5132]">Certificate library and lifetime ownership</CardTitle>
+            <CardDescription>Paid certificates appear after the payment provider confirms payment. Transfers are recorded when the recipient accepts.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {checkoutNotice && <Alert><AlertDescription>{checkoutNotice}</AlertDescription></Alert>}
+            {incomingTransfers.map(transfer => <div key={transfer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4">
+              <p>{transfer.from_owner_email} offered certificate {transfer.certificate} to {profile?.email}.</p>
+              <Button onClick={() => acceptTransfer(transfer.id)} className="bg-[#0f5132]">Accept transfer</Button>
+            </div>)}
+            {certificates.length === 0 ? <Alert><AlertDescription>No certificates are linked to this account yet. <Link className="underline" to="/certificates">Browse certificate designs</Link>.</AlertDescription></Alert> : certificates.map(cert => <div key={cert.certificate} className="rounded-xl bg-stone-50 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#0f5132]">{cert.certificate}</p><p>{cert.snapshot?.name} · {cert.snapshot?.tag}</p><p className="text-sm text-stone-600">{cert.design} · issued {new Date(cert.issued).toLocaleDateString()}</p></div><div className="flex gap-4"><Link className="underline text-[#0f5132]" to={`/certificates?serial=${encodeURIComponent(cert.certificate)}`}>Verify / view</Link><button type="button" className="underline text-[#0f5132]" onClick={() => printCertificate(cert)}>Print / Save PDF</button></div></div>
+              <ol className="mt-3 space-y-1 text-sm text-stone-600">{(ownershipHistory[cert.certificate] || []).map(event => <li key={event.id}>{new Date(event.recorded_at).toLocaleDateString()}: {event.from_owner} → {event.to_owner}</li>)}</ol>
+              <div className="mt-4 flex flex-wrap gap-2"><Input type="email" value={recipientEmails[cert.certificate] || ""} onChange={event => setRecipientEmails(current => ({ ...current, [cert.certificate]: event.target.value }))} placeholder="New owner's customer account email" className="max-w-md"/><Button variant="outline" onClick={() => requestTransfer(cert.certificate)}>Pay $10 and request transfer</Button></div>
+            </div>)}
+          </CardContent>
+        </Card>
       </section>
       <Footer />
     </div>

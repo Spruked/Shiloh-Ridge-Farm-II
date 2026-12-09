@@ -42,6 +42,8 @@ from inventory import router as inventory_router, set_inventory_db
 from sales import router as sales_router, set_sales_db
 from accounting import router as accounting_router, set_accounting_db
 from butcher_compat_routes import router as butcher_compat_router
+from certificate_commerce import create_certificate_commerce_router
+from certsig import public_key_document, sign_certificate, verify_certificate_signature
 try:
     from mobile_capture import router as mobile_capture_router, set_mobile_capture_db
 except ModuleNotFoundError:
@@ -1271,6 +1273,8 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
 
 
 async def verify_customer_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
         if payload.get("role") != "customer":
@@ -1359,6 +1363,14 @@ async def startup_event():
     await db.farm_expenses.create_index("date")
     await db.farm_revenue.create_index("id", unique=True)
     await db.farm_revenue.create_index("date")
+    await db.certificate_purchases.create_index("id", unique=True)
+    await db.certificate_purchases.create_index("stripe_session_id", unique=True, sparse=True)
+    await db.commercial_certificates.create_index("purchase_id", unique=True)
+    await db.commercial_certificates.create_index("current_owner_id")
+    await db.certificate_ownership_events.create_index([("certificate", 1), ("recorded_at", 1)])
+    await db.certificate_ownership_events.create_index("id", unique=True)
+    await db.certificate_transfer_requests.create_index("id", unique=True)
+    await db.certificate_transfer_requests.create_index([("certificate", 1), ("status", 1)])
 
     # Create the first admin only when explicit bootstrap credentials are provided.
     admin = await db.admin_users.find_one({}, {"_id": 0})
@@ -2430,9 +2442,13 @@ async def issue_lineage_certificate(request: LineageCertificateRequest, username
         "issued_by": username,
     }
     record["hash"] = _lineage_digest(record)
+    try:
+        record["certsig"] = sign_certificate(record)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="CertSig signing key is not initialized.") from exc
     # Mongo's unique _id also prevents accidental serial collisions.
     await db.lineage_certificates.insert_one({**record, "_id": record["certificate"]})
-    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash", "certsig")}
 
 @api_router.get("/lineage-certificates")
 async def list_lineage_certificates(username: str = Depends(verify_token)):
@@ -2446,7 +2462,10 @@ async def verify_lineage_certificate(certificate: str):
         raise HTTPException(status_code=404, detail="Certificate not found")
     if _lineage_digest(record) != record.get("hash"):
         raise HTTPException(status_code=409, detail="Certificate record integrity check failed")
-    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+    certsig_status = "verified" if record.get("certsig") and verify_certificate_signature(record) else "legacy_unsigned" if not record.get("certsig") else "invalid"
+    if certsig_status == "invalid":
+        raise HTTPException(status_code=409, detail="Certificate CertSig signature verification failed")
+    return {key: record.get(key) for key in ("certificate", "issued", "design", "snapshot", "hash", "certsig")} | {"certsig_status": certsig_status}
 
 # NFT routes
 @api_router.post("/nft/mint", response_model=NFTRecord)
@@ -2921,6 +2940,16 @@ async def health_check():
 app.include_router(api_router)
 app.include_router(create_farm_goal_router(db))
 app.include_router(create_farm_pricing_router(db))
+app.include_router(create_certificate_commerce_router(
+    db=db,
+    verify_customer_token=verify_customer_token,
+    verify_token=verify_token,
+    make_snapshot=_lineage_snapshot,
+    digest_certificate=_lineage_digest,
+    sign_certificate=sign_certificate,
+    verify_signature=verify_certificate_signature,
+    get_public_key=public_key_document,
+))
 
 # Mount static files
 from fastapi.staticfiles import StaticFiles

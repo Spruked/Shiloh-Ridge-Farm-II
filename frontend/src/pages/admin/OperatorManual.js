@@ -3,9 +3,25 @@ import { jsPDF } from "jspdf";
 import { Link } from "react-router-dom";
 import handbook from "../../config/operatorHandbook.json";
 import "./OperatorManual.css";
+import "./OperatorManualScreenshots.css";
 
 // Generate the handbook from the very same source as the online guide.
-function saveHandbook() {
+async function saveHandbook() {
+  const screenshotData = new Map();
+  await Promise.all(handbook.chapters.flatMap(chapter => (chapter.screenshots || []).map(async screenshot => {
+    try {
+      const response = await fetch(screenshot.src);
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      screenshotData.set(screenshot.src, dataUrl);
+    } catch (_) { /* Keep the handbook readable when a screenshot file is unavailable. */ }
+  })));
   const pdf = new jsPDF({ unit: "pt", format: "letter" });
   const W=612, H=792, left=48, width=W-96;
   const clean = s => String(s).replace(/\u2013|\u2014/g,"-").replace(/\u2019/g,"'").replace(/\u201c|\u201d/g,'"').replace(/\u2192/g," > ").replace(/\u00b7/g," | ");
@@ -39,6 +55,17 @@ function saveHandbook() {
     textBlock(c.intro,12);textBlock("Module: "+c.path,10,"bold","#80612f");
     textBlock("Workflow callouts",12,"bold");
     textBlock(c.callouts.map((v,j)=>(j+1)+". "+v).join("  >  "),10);
+    for (const screenshot of c.screenshots || []) {
+      const data = screenshotData.get(screenshot.src);
+      if (!data) continue;
+      textBlock("Annotated running application screenshot",12,"bold");
+      const dimensions = pdf.getImageProperties(data);
+      const imageHeight = width * dimensions.height / dimensions.width;
+      if (y + imageHeight > H - 64) page("OPERATOR HANDBOOK | SCREENSHOT CONTINUED");
+      pdf.addImage(data,"PNG",left,y,width,imageHeight);
+      y += imageHeight + 8;
+      textBlock(screenshot.caption,9,"normal","#536157");
+    }
     textBlock("Procedure",13,"bold");
     c.steps.forEach((step,j)=>textBlock((j+1)+". "+step,11));
     textBlock("Operator check",13,"bold","#80612f");textBlock(c.caution,11);
@@ -72,7 +99,7 @@ export default function OperatorManual() {
       return <article id={"chapter-"+(i+1)} key={c.title} className={"manual-chapter"+(match?"":" manual-filtered")}>
         <div className="manual-chapter-heading"><span>CHAPTER {String(i+1).padStart(2,"0")}</span><h2>{c.title}</h2><p>{c.intro}</p><Link className="manual-screen" to={c.path}>Open module</Link></div>
         <div className="manual-map" aria-label="Procedure callout diagram">{c.callouts.map((label,j)=><span className="manual-callout" key={label}>{j+1}. {label}</span>)}</div>
-        <p className="manual-diagram-note">Workflow diagram, not a screenshot of the running application.</p>
+        {c.screenshots?.length ? <div className="manual-screenshots">{c.screenshots.map(screenshot=><figure key={screenshot.src}><img src={screenshot.src} alt={screenshot.alt}/><figcaption>{screenshot.caption}</figcaption></figure>)}</div> : <p className="manual-diagram-note">Workflow diagram, not a screenshot of the running application.</p>}
         <ol className="manual-steps">{c.steps.map((step,j)=><li key={j}>{step}</li>)}</ol>
         <aside className="manual-caution"><strong>Operator check</strong><p>{c.caution}</p></aside>
       </article>;
