@@ -507,7 +507,8 @@ const NFTManagement = () => {
 
   return (
     <div className="space-y-8" data-testid="nft-management">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-3 flex-wrap">
+        <Link to="/admin/certificates"><Button variant="outline">Lineage Certificates (no blockchain)</Button></Link>
         <Link to="/admin/dashboard"><Button variant="outline">Back to Dashboard</Button></Link>
       </div>
       {/* Info Banner */}

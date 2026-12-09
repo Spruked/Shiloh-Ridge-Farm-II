@@ -1,0 +1,330 @@
+{
+  "title": "Shiloh Ridge Farm Operator Handbook",
+  "edition": "Source-reviewed edition | December 2026",
+  "scope": "Prepared from the lineage-certificates-integrated source. Procedures are source-based; live deployment, screenshots and end-to-end operation have not been verified.",
+  "chapters": [
+    {
+      "title": "Start of day",
+      "path": "/admin/dashboard",
+      "intro": "Sign in with your authorized admin account. The dashboard groups Daily Work, Website Content and Advanced Tools.",
+      "steps": [
+        "Review Orders for pending requests and confirm real inventory and processing capacity before promising a date.",
+        "Check Contacts and Review Queue for anything needing your response.",
+        "Check Analytics and Accounting for unusual totals; use original records to resolve discrepancies.",
+        "Open the module from its dashboard card. Return to the dashboard before changing to another workflow."
+      ],
+      "caution": "Never share credentials. Log out on shared devices; a customer account is not an admin account.",
+      "callouts": [
+        "Admin login",
+        "Daily Work / Website Content / Advanced Tools",
+        "Logout"
+      ]
+    },
+    {
+      "title": "Orders and fulfillment",
+      "path": "/admin/orders",
+      "intro": "Review customer pre-orders and their delivery or pickup requirements.",
+      "steps": [
+        "Find the order and compare its customer, items, quantity, estimated price and requested date with the actual farm records.",
+        "Confirm availability and final weight or cut requirements with the customer. Do not treat a submitted pre-order as paid.",
+        "Use Update Status only when the corresponding real-world milestone has occurred.",
+        "Download the invoice for the customer or your records. Confirm the status survives reopening the page."
+      ],
+      "caution": "Verify receipt of funds independently; the existing pre-order workflow does not establish card payment.",
+      "callouts": [
+        "Order record",
+        "Update Status",
+        "Download Invoice"
+      ]
+    },
+    {
+      "title": "Products",
+      "path": "/admin/products",
+      "intro": "Manage the public product catalog and ordering terms.",
+      "steps": [
+        "Open the product creation or edit form. Enter the product name, description, category and product type.",
+        "Enter the unit price, unit of measure, minimum order, lead time and available quantity. Leave quantity blank only for an intentional pre-order item.",
+        "Set availability for ordering and save. Open the public Products page and inspect the listing and cart estimate.",
+        "When stock changes, update availability rather than deleting a product that may have historical orders."
+      ],
+      "caution": "Use consistent units. A per-pound price and a whole-animal price must not be substituted for each other.",
+      "callouts": [
+        "Product name / price / unit",
+        "Available for ordering",
+        "Save; inspect storefront"
+      ]
+    },
+    {
+      "title": "Livestock",
+      "path": "/admin/livestock",
+      "intro": "Maintain the public animal record, registration and sale documentation.",
+      "steps": [
+        "Choose Add New Livestock or edit an existing animal. Enter its physical tag number, animal type, name, birth date, weight and color.",
+        "Enter registration number, bloodline, sire, dam, gender, price, status, description and known health records. Leave unknown facts unclaimed.",
+        "Upload appropriate animal photos and submit. Reopen the record and check the tag, parentage and visibility.",
+        "For a sale, open Generate Bill of Sale, enter the buyer details, review the document and retain the signed copy."
+      ],
+      "caution": "Do not invent parentage or expose private medical or customer data in public descriptions.",
+      "callouts": [
+        "Add New Livestock",
+        "Tag / sire / dam",
+        "Generate Bill of Sale"
+      ]
+    },
+    {
+      "title": "Review queue",
+      "path": "/admin/review-queue",
+      "intro": "Resolve field captures that need human review.",
+      "steps": [
+        "Find the capture using its temporary ID, GPS, review reason or suggested tag.",
+        "Inspect the captured image and the existing animal record. Compare the physical tag and correct uncertain fields.",
+        "Use the available review action only after the evidence supports the identification. Reopen the affected animal record to confirm the result.",
+        "If evidence is insufficient, leave it unresolved and collect another clear image or consult the farm records."
+      ],
+      "caution": "An AI suggestion is not verified animal identity.",
+      "callouts": [
+        "Search temp ID or tag",
+        "Review captured evidence",
+        "Confirm reviewed record"
+      ]
+    },
+    {
+      "title": "Mobile capture",
+      "path": "/mobile",
+      "intro": "Capture livestock in the field and sync queued observations.",
+      "steps": [
+        "Open the mobile capture screen on a permitted device. Allow the required camera permission.",
+        "Frame the tag and animal clearly; use the capture control. Add a voice note only if supported and appropriate.",
+        "Check the pending count and connection status. If offline, retain the local queue and reconnect to sync.",
+        "Return to the Review Queue for flagged items; confirm the uploaded record before removing any local evidence."
+      ],
+      "caution": "A locally saved capture is not proof of server persistence; do not clear browser data while captures are pending.",
+      "callouts": [
+        "Camera capture",
+        "Pending count",
+        "Sync / review"
+      ]
+    },
+    {
+      "title": "Accounting",
+      "path": "/admin/accounting",
+      "intro": "Record actual income and expenses and reconcile totals.",
+      "steps": [
+        "Choose Record New Expense or Record New Revenue. Enter the amount, date, category or type, description, source or vendor, payment method and actual payment status.",
+        "For expenses, mark tax deductible only when supported by your accounting records. Add a useful note and submit.",
+        "Review Total Revenue, Total Expenses and Net Profit; search or filter the records to check the entry.",
+        "Use the CSV, PDF or print export as needed. Reconcile against original receipts and payment statements."
+      ],
+      "caution": "Do not delete real records merely to test the system. Avoid counting the same sale or receipt twice.",
+      "callouts": [
+        "Record New Expense or Revenue",
+        "Amount / date / description",
+        "CSV / PDF / Print"
+      ]
+    },
+    {
+      "title": "Farm pricing",
+      "path": "/admin/farm-pricing",
+      "intro": "Maintain a documented pricing calculation for each species and sale method.",
+      "steps": [
+        "Select species, pricing type and market unit. Enter the dated market price and source name or URL.",
+        "Enter estimated weight, farm cost per head, processing cost per head and target sale price.",
+        "Review the resulting markup and margin. Compare the units and assumptions before using the result.",
+        "Save and reopen the pricing record; update the actual product price separately if needed."
+      ],
+      "caution": "Market data is a reference, not a guaranteed sale price. Do not use stale or unverified quotes as current.",
+      "callouts": [
+        "Species / pricing type / unit",
+        "Market / farm / processing cost",
+        "Markup / margin"
+      ]
+    },
+    {
+      "title": "Analytics",
+      "path": "/admin/analytics",
+      "intro": "Review farm operating totals and trends.",
+      "steps": [
+        "Open Analytics and refresh the data.",
+        "Review revenue and expense categories, livestock and inventory breakdowns, orders by status and sales by type.",
+        "Investigate owner attention items in their source module before making a decision.",
+        "Cross-check missing or inconsistent totals against Accounting, Inventory, Orders and Sales."
+      ],
+      "caution": "Analytics aggregates source data; it does not replace accounting reconciliation.",
+      "callouts": [
+        "Refresh analytics",
+        "Revenue / inventory / sales",
+        "Owner Attention Queue"
+      ]
+    },
+    {
+      "title": "Customers",
+      "path": "/admin/customers",
+      "intro": "Review registered website customer accounts.",
+      "steps": [
+        "Find the intended customer account and open its profile details.",
+        "Verify the customer's identity before sharing account details or order information.",
+        "Use the displayed information to resolve the customer request. Do not confuse website accounts with sales customer records.",
+        "Delete an account only with authority and after reviewing its record-retention implications; verify the result."
+      ],
+      "caution": "Never print or share a list of personal customer information unnecessarily.",
+      "callouts": [
+        "Customer Accounts",
+        "Profile details",
+        "Delete Account only if authorized"
+      ]
+    },
+    {
+      "title": "Contacts",
+      "path": "/admin/contacts",
+      "intro": "Handle incoming website inquiries.",
+      "steps": [
+        "Open a contact submission and review its message and contact details.",
+        "Respond using the farm's approved communication channel.",
+        "Use the available status action to reflect actual handling. Confirm the saved status.",
+        "If the inquiry becomes an order or sale, create the corresponding record through the appropriate module."
+      ],
+      "caution": "A contact status is not an order or payment.",
+      "callouts": [
+        "Contact Submissions",
+        "Contact Details",
+        "Update status"
+      ]
+    },
+    {
+      "title": "About page",
+      "path": "/admin/about",
+      "intro": "Maintain the public farm story.",
+      "steps": [
+        "Open About Page Management and review the current title, main content, mission statement and history.",
+        "Edit only facts approved by the farm. Check spelling, dates and claims before saving.",
+        "Submit the changes and open the public About page.",
+        "Refresh in a separate session to verify the update is visible to visitors."
+      ],
+      "caution": "Do not insert credentials or private records into public content.",
+      "callouts": [
+        "Page Title / Main Content",
+        "Mission Statement / History",
+        "Save; open About"
+      ]
+    },
+    {
+      "title": "Blog",
+      "path": "/admin/blog",
+      "intro": "Publish accurate farm articles and announcements.",
+      "steps": [
+        "Review the existing blog title and posts. Add or edit the intended post.",
+        "Enter title, author, published date, tags and substantive content. Set Featured Post only when appropriate.",
+        "Save the changes and open the public Blog page.",
+        "Check the article text, dates and links on mobile and desktop before announcing it."
+      ],
+      "caution": "Do not publish draft text, unsupported claims or private customer information.",
+      "callouts": [
+        "Blog Posts",
+        "Title / author / date / tags",
+        "Save; open Blog"
+      ]
+    },
+    {
+      "title": "Settings",
+      "path": "/admin/settings",
+      "intro": "Maintain approved integration keys and admin access.",
+      "steps": [
+        "Review which API keys are actually required for the configured services. Obtain them through the provider's authorized account.",
+        "Update only the intended setting and submit. Never copy API keys into documentation, screenshots or support messages.",
+        "Verify the related service using an approved test. A saved key alone does not establish working integration.",
+        "Use Change Admin Password with the current password, new password and confirmation; log out and verify the new password."
+      ],
+      "caution": "If locked out, use the documented host-side recovery procedure. Do not expose the old or new password.",
+      "callouts": [
+        "API Keys & Settings",
+        "Save intended setting",
+        "Change Admin Password"
+      ]
+    },
+    {
+      "title": "Sales",
+      "path": "/admin/sales",
+      "intro": "Record actual sales and payment status.",
+      "steps": [
+        "Create a sales customer if the correct record does not exist. Enter accurate contact details.",
+        "Open Create New Sale, select the customer, sale type, payment and delivery status and due date if needed.",
+        "Select sale items, quantity and unit price; add each item, review tax and discount, and submit.",
+        "Reopen the sale, update payment status only after receipt and export CSV/PDF as needed. Reconcile with Accounting."
+      ],
+      "caution": "Avoid duplicate revenue entries. Verify whether a sale has already been recorded before creating another.",
+      "callouts": [
+        "Add New Customer",
+        "Create New Sale / Sale Items",
+        "Update payment status"
+      ]
+    },
+    {
+      "title": "Inventory and health",
+      "path": "/admin/inventory",
+      "intro": "Maintain operational animal inventory and health history.",
+      "steps": [
+        "Add or edit an inventory item using the physical animal ID, species, breed, bloodline, sex, birth information and registration reference.",
+        "Enter actual weight, status, estimated value, location, parent tags and notes as available.",
+        "To record a health event, select the animal, open Add Health Record, enter date, type, description, veterinarian, cost and notes; save.",
+        "Search, filter and export inventory as required. Cross-check the physical tag against the public livestock record."
+      ],
+      "caution": "The operational inventory and public livestock modules may store separate records. Verify both rather than assuming automatic synchronization.",
+      "callouts": [
+        "Add Inventory Item",
+        "Add Health Record",
+        "CSV / PDF / Print"
+      ]
+    },
+    {
+      "title": "Farm lineage certificates",
+      "path": "/admin/certificates",
+      "intro": "Create the existing farm-issued lineage record, independent of blockchain.",
+      "steps": [
+        "Select a known animal from the livestock list and choose an available certificate design.",
+        "Review the identity and both parents in the preview. Correct the source animal record before authorizing issuance.",
+        "Check the review confirmation and select Issue lineage certificate. Open the issued record and use Print / Save PDF; arrange the authorized farm signature.",
+        "Verify the certificate number on the public Certificates page. Compare the stored fingerprint and details with the printed document."
+      ],
+      "caution": "This existing workflow is not yet the commercial breeder portal. Paid issuance, ten designs, lifetime transfers, CertSig registration and customer libraries are not confirmed.",
+      "callouts": [
+        "Select animal / Design",
+        "Review confirmation / Issue",
+        "Print / Save PDF"
+      ]
+    },
+    {
+      "title": "NFT tools",
+      "path": "/admin/nft",
+      "intro": "Review the separate blockchain certificate functions.",
+      "steps": [
+        "Inspect minted NFTs and available livestock; compare the animal ID with the underlying farm record.",
+        "Check the intended network, wallet and configured settings before attempting a mint. Do not submit a production transaction as a test.",
+        "If authorized, use the mint control and verify the resulting transaction and token against the actual blockchain.",
+        "For a conventional farm lineage certificate, use Lineage Certificates instead; no NFT is needed."
+      ],
+      "caution": "The presence of a mint button does not establish working minting or CertSig registration. Never disclose a private key.",
+      "callouts": [
+        "Minted NFTs / available livestock",
+        "Check wallet and network",
+        "Verify transaction"
+      ]
+    },
+    {
+      "title": "Backups and incident recovery",
+      "path": "/admin/dashboard",
+      "intro": "Protect the canonical data and report operational faults.",
+      "steps": [
+        "Before a major change, confirm the scheduled MongoDB and vault backups exist and can be restored in an isolated environment.",
+        "If a save fails, record the module, time and error; do not repeatedly submit paid or irreversible operations.",
+        "Check the actual record after reconnecting. If it is absent, report the failure with a redacted screenshot and record identifier.",
+        "Request host-side recovery or rollback from the technical administrator. Verify the restored records before reopening service."
+      ],
+      "caution": "Never commit customer data, backups, API keys or private vault records. This handbook does not authorize live database restoration or deployment.",
+      "callouts": [
+        "Backup check",
+        "Record incident evidence",
+        "Verify recovery"
+      ]
+    }
+  ]
+}

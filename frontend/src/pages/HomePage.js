@@ -45,7 +45,7 @@ const HomePage = () => {
         <div 
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage: 'url(/Sheep+Grazing+Sunset.webp)',
+            backgroundImage: 'url(/hero-1280.webp)',
             filter: 'brightness(0.56)'
           }}
         />
@@ -65,7 +65,7 @@ const HomePage = () => {
             {SITE.farmName}
           </h1>
           <p className="mx-auto mb-8 max-w-2xl text-lg font-light leading-relaxed sm:text-xl" data-testid="hero-subtitle">
-            Quality Katahdin Sheep, Live Hogs & Select Cattle
+            Katahdin Hair Sheep & Livestock in Northwest Missouri
             <br />
             <span className="text-base mt-2 block italic">{SITE.tagline}</span>
           </p>
@@ -93,6 +93,17 @@ const HomePage = () => {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-6 py-12 sm:py-16" aria-labelledby="farm-introduction">
+        <h2 id="farm-introduction" className="mb-5 text-3xl font-bold text-[#0f5132] sm:text-4xl">Katahdin Sheep Breeders in Maitland, Missouri</h2>
+        <p className="mb-4 text-lg leading-relaxed text-gray-700">Established in 2010, Shiloh Ridge Farm is a ten-acre livestock operation owned by Dominic “Sonny” Hanway in Northwest Missouri. An unexpected purchase of Katahdin lambs at a livestock auction sparked a lasting interest in the breed and its practical qualities.</p>
+        <p className="mb-5 text-lg leading-relaxed text-gray-700">Our breeding philosophy emphasizes maternal performance, adaptability, sound genetics and responsible care. The sheep are primarily grass-fed with supplemental grain as needed, and Great Pyrenees livestock guardian dogs help protect the flock. Explore our current livestock listings for individual availability, or learn about the breed before choosing your next ram, ewe or lamb.</p>
+        <div className="flex flex-wrap gap-5 font-semibold text-[#0f5132]">
+          <Link className="underline underline-offset-4" to="/about">Read our farm history</Link>
+          <Link className="underline underline-offset-4" to="/katahdin">Learn about Katahdin hair sheep</Link>
+          <Link className="underline underline-offset-4" to="/livestock">Browse available livestock</Link>
+        </div>
+      </section>
+
       {/* Features Section */}
       <section className="mx-auto max-w-7xl px-6 py-16 sm:py-20" data-testid="features-section">
         <div className="grid gap-6 md:grid-cols-3">
@@ -101,7 +112,7 @@ const HomePage = () => {
               <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-md bg-[#e7eddc] text-[#0f5132]">
                 <Icon size={26} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="mb-4 text-2xl font-bold text-[#0f5132]">{title}</h3>
+              <h2 className="mb-4 text-2xl font-bold text-[#0f5132]">{title}</h2>
               <p className="leading-relaxed text-gray-700">{description}</p>
             </div>
           ))}

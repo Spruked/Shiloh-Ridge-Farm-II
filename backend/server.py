@@ -41,39 +41,13 @@ except Exception:  # pragma: no cover - runtime dependency check
 from inventory import router as inventory_router, set_inventory_db
 from sales import router as sales_router, set_sales_db
 from accounting import router as accounting_router, set_accounting_db
-from butch_core import butch_skg
-from butch_routes import router as butch_router
-from butch_voice import butch_voice
-from butcher_compat_routes import router as butcher_compat_router, set_butcher_db
-try:
-    from worker_chat_routes import router as worker_chat_router, set_worker_chat_db
-except ModuleNotFoundError:
-    worker_chat_router = None
-
-    def set_worker_chat_db(_db):
-        return None
-from admin_orb_routes import router as admin_orb_router, warmup_shep_stack
-from substrate_routes import router as substrate_router
+from butcher_compat_routes import router as butcher_compat_router
 try:
     from mobile_capture import router as mobile_capture_router, set_mobile_capture_db
 except ModuleNotFoundError:
     mobile_capture_router = None
 
     def set_mobile_capture_db(_db):
-        return None
-ENABLE_GPU_ROUTES = os.environ.get("SHILOH_ENABLE_GPU_ROUTES", "").strip().lower() in ("1", "true", "yes", "on")
-if ENABLE_GPU_ROUTES:
-    try:
-        from gpu_inference import router as gpu_router, warmup_gpu_stack
-    except ModuleNotFoundError:
-        gpu_router = None
-
-        async def warmup_gpu_stack():
-            return None
-else:
-    gpu_router = None
-
-    async def warmup_gpu_stack():
         return None
 try:
     from routes.farm_goal_routes import create_farm_goal_router
@@ -99,8 +73,6 @@ set_inventory_db(db)
 set_sales_db(db)
 set_accounting_db(db)
 set_mobile_capture_db(db)
-set_worker_chat_db(db)
-set_butcher_db(db)
 
 # Create the main app
 app = FastAPI()
@@ -1408,10 +1380,6 @@ async def startup_event():
                 "No admin users found. Set INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD once to bootstrap access."
             )
 
-    warmup_result = await warmup_gpu_stack()
-    logger.info("GPU warmup result: %s", warmup_result)
-    asyncio.create_task(warmup_shep_stack())
-    logger.info("Shep ORB warmup scheduled")
     
     # Create default about page if not exists
     about = await db.about_content.find_one({"id": "about_page"})
@@ -2412,6 +2380,74 @@ async def update_settings(settings: SettingsUpdate, username: str = Depends(veri
     else:
         raise HTTPException(status_code=404, detail="Settings not found after update")
 
+# Farm-issued lineage certificates. Independent of NFT records and wallet settings.
+class LineageCertificateRequest(BaseModel):
+    livestock_id: str
+    design: str = "heritage"
+    confirmed: bool = False
+
+LINEAGE_DESIGNS = {"heritage", "registry", "ranch", "pasture", "prestige", "presidential", "english", "western", "platinum", "signature"}
+
+def _lineage_snapshot(animal):
+    # Do not infer breed, registration, parentage or health from absent records.
+    def value(key):
+        return _safe_display_text(animal.get(key), "")
+    def parent(role):
+        return " / ".join(filter(None, [value(role + "_name"), value(role + "_tag")]))
+    return {
+        "name": value("name") or value("tag_number"),
+        "tag": value("tag_number"),
+        "breed": value("breed"),
+        "sex": value("sex"),
+        "dob": value("date_of_birth"),
+        "color": value("color"),
+        "sire": parent("sire"),
+        "dam": parent("dam"),
+        "registration": value("registration_number"),
+        "owner": "Not stated",
+    }
+
+def _lineage_digest(record):
+    payload = {key: record[key] for key in ("certificate", "issued", "design", "snapshot")}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+@api_router.post("/lineage-certificates", status_code=201)
+async def issue_lineage_certificate(request: LineageCertificateRequest, username: str = Depends(verify_token)):
+    if not request.confirmed or request.design not in LINEAGE_DESIGNS:
+        raise HTTPException(status_code=400, detail="Review the record and confirm a valid certificate design.")
+    animal = await db.livestock.find_one({"id": request.livestock_id}, {"_id": 0})
+    if not animal:
+        raise HTTPException(status_code=404, detail="Livestock not found")
+    snapshot = _lineage_snapshot(animal)
+    if not snapshot["tag"] or not snapshot["sire"] or not snapshot["dam"] or animal.get("requires_review"):
+        raise HTTPException(status_code=409, detail="A reviewed record with an animal tag and both recorded parents is required.")
+    record = {
+        "certificate": "SRF-LIN-" + uuid.uuid4().hex.upper(),
+        "issued": datetime.now(timezone.utc).isoformat(),
+        "design": request.design,
+        "snapshot": snapshot,
+        "livestock_id": request.livestock_id,
+        "issued_by": username,
+    }
+    record["hash"] = _lineage_digest(record)
+    # Mongo's unique _id also prevents accidental serial collisions.
+    await db.lineage_certificates.insert_one({**record, "_id": record["certificate"]})
+    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+
+@api_router.get("/lineage-certificates")
+async def list_lineage_certificates(username: str = Depends(verify_token)):
+    return await db.lineage_certificates.find({}, {"_id": 0, "issued_by": 0}).sort("issued", -1).to_list(1000)
+
+@api_router.get("/lineage-certificates/{certificate}")
+async def verify_lineage_certificate(certificate: str):
+    # Only deliberately published animal identity and lineage fields, never buyer or admin data.
+    record = await db.lineage_certificates.find_one({"_id": certificate.strip().upper()}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="Certificate not found")
+    if _lineage_digest(record) != record.get("hash"):
+        raise HTTPException(status_code=409, detail="Certificate record integrity check failed")
+    return {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+
 # NFT routes
 @api_router.post("/nft/mint", response_model=NFTRecord)
 async def mint_nft(request: NFTMintRequest, username: str = Depends(verify_token)):
@@ -2629,21 +2665,6 @@ async def create_order(order: OrderCreate, customer=Depends(verify_customer_toke
 
     asyncio.get_event_loop().run_in_executor(None, _notify_farm_new_order, order_obj.model_dump())
 
-    butch_skg.record_order(
-        customer_id=f"email:{order.customer_email.strip().lower()}",
-        order_details={
-            "customer_name": order.customer_name,
-            "customer_email": order.customer_email,
-            "customer_phone": order.customer_phone,
-            "customer_address": order.customer_address,
-            "items": stored_items,
-            "total": total_amount,
-            "status": "pending",
-            "pickup_date": order.preferred_pickup_date,
-            "notes": order.notes,
-            "date": datetime.now(timezone.utc).isoformat(),
-        },
-    )
     return order_obj
 
 @api_router.get("/orders", response_model=List[Order])
@@ -2834,71 +2855,17 @@ async def download_document(document_id: str):
         media_type=document['mime_type']
     )
 
-# Ticker data from USDA API
+# Market ticker: published USDA lamb report, authorized futures provider, or unavailable.
 @api_router.get("/ticker")
 async def get_ticker_data():
-    base_url = "https://quickstats.nass.usda.gov/api/api_GET/"
-
-    async def latest_farm_price(species_names: List[str]) -> Optional[Dict[str, Any]]:
-        query = {"species": {"$in": species_names}}
-        records = await db.farm_pricing.find(query, {"_id": 0}).sort("updated_at", -1).to_list(20)
-        if not records:
-            return None
-        record = _farm_pricing_response(records[0])
-        price = record.get("market_price")
-        unit = record.get("market_unit") or "per_live_lb"
-        if unit == "per_cwt":
-            display_unit = "cwt"
-        elif unit == "per_hanging_lb":
-            display_unit = "hanging lb"
-        elif unit == "per_packaged_lb":
-            display_unit = "packaged lb"
-        else:
-            display_unit = "lb"
-        return {
-            "price": float(price or 0),
-            "change": 0,
-            "unit": display_unit,
-            "source": record.get("source_name") or "Farm pricing",
-            "updated": record.get("updated_at") or datetime.now(timezone.utc).isoformat(),
-        }
-    
-    def fetch_price(commodity, unit):
-        if not USDA_API_KEY:
-            return None
-        params = {
-            "key": USDA_API_KEY,
-            "commodity_desc": commodity,
-            "statisticcat_desc": "PRICE RECEIVED",
-            "unit_desc": unit,
-            "year": "2024",  # or current year
-            "freq_desc": "ANNUAL"
-        }
-        try:
-            response = requests.get(base_url, params=params, timeout=10)
-            data = response.json()
-            if data and 'data' in data and data['data']:
-                # Get the latest value
-                latest = max(data['data'], key=lambda x: x.get('year', 0))
-                price = float(latest.get('Value', 0))
-                return price
-        except:
-            pass
-        return None
-    
-    now = datetime.now(timezone.utc).isoformat()
-    sheep_farm = await latest_farm_price(["sheep", "lamb"])
-    hog_farm = await latest_farm_price(["hog", "pork"])
-    cattle_farm = await latest_farm_price(["cattle", "beef"])
-
-    sheep_price = fetch_price("SHEEP", "$ / LB") or 2.85
-    hog_price = fetch_price("HOGS", "$ / CWT") or 95.50
-    cattle_price = fetch_price("CATTLE", "$ / CWT") or 185.75
-    
+    import market_data
+    live = await asyncio.to_thread(market_data.snapshot)
     return {
-        "sheep": sheep_farm or {"price": sheep_price, "change": 0.05, "unit": "lb", "source": "USDA fallback", "updated": now},
-        "hog": hog_farm or {"price": hog_price, "change": -1.25, "unit": "cwt", "source": "USDA fallback", "updated": now},
-        "cattle": cattle_farm or {"price": cattle_price, "change": 2.30, "unit": "cwt", "source": "USDA fallback", "updated": now}
+        key: live.get(key) or {
+            "price": None, "change": None, "unit": "cwt",
+            "source": "unavailable", "stale": True, "as_of": None,
+        }
+        for key in ("sheep", "hog", "cattle")
     }
 
 # Image upload
@@ -2915,16 +2882,38 @@ async def upload_image(file: UploadFile = File(...), username: str = Depends(ver
 api_router.include_router(inventory_router)
 api_router.include_router(sales_router)
 api_router.include_router(accounting_router)
-if worker_chat_router is not None:
-    api_router.include_router(worker_chat_router)
 api_router.include_router(butcher_compat_router)
-api_router.include_router(butch_router)
-api_router.include_router(admin_orb_router)
-api_router.include_router(substrate_router)
 if mobile_capture_router is not None:
     api_router.include_router(mobile_capture_router)
-if gpu_router is not None:
-    api_router.include_router(gpu_router)
+PUBLIC_SITE_URL = os.environ.get("PUBLIC_SITE_URL", "https://shilohridgekatahdins.com").rstrip("/")
+
+
+@api_router.get("/sitemap-livestock.xml")
+async def sitemap_livestock():
+    """Sitemap of individual animal pages. Static pages live in the frontend's sitemap.xml."""
+    from fastapi.responses import Response
+    from xml.sax.saxutils import escape
+
+    animals = await db.livestock.find({}, {"_id": 0, "id": 1, "updated_at": 1, "created_at": 1}).to_list(5000)
+    entries = []
+    for animal in animals:
+        animal_id = animal.get("id")
+        if not animal_id:
+            continue
+        stamp = animal.get("updated_at") or animal.get("created_at")
+        lastmod = str(stamp)[:10] if stamp else None
+        entry = f"  <url>\n    <loc>{escape(PUBLIC_SITE_URL)}/livestock/{escape(str(animal_id))}</loc>\n"
+        if lastmod:
+            entry += f"    <lastmod>{escape(lastmod)}</lastmod>\n"
+        entry += "    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>"
+        entries.append(entry)
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(entries) + "\n</urlset>\n"
+    )
+    return Response(content=body, media_type="application/xml")
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "ok"}
@@ -2937,7 +2926,6 @@ app.include_router(create_farm_pricing_router(db))
 from fastapi.staticfiles import StaticFiles
 app.mount("/images", StaticFiles(directory=ROOT_DIR.parent / "assets" / "images"), name="images")
 app.mount("/audio", StaticFiles(directory=ROOT_DIR.parent / "assets" / "audio"), name="audio")
-app.mount("/butch_audio", StaticFiles(directory=butch_voice.audio_cache), name="butch_audio")
 
 app.add_middleware(
     CORSMiddleware,

@@ -126,10 +126,10 @@ const adminSections = [
         href: "/admin/inventory",
       },
       {
-        title: "Butch Admin",
-        description: "Manage Butch memory, promotions, and butcher assistant health.",
-        icon: Sparkles,
-        href: "/admin/butch",
+        title: "Lineage Certificates",
+        description: "Issue and verify non-blockchain farm lineage records.",
+        icon: FileText,
+        href: "/admin/certificates",
       },
       {
         title: "NFT Tools",
@@ -166,7 +166,8 @@ const AdminDashboard = ({ onLogout }) => {
             </div>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Link to="/admin/guide"><Button type="button" variant="outline">Operator Handbook</Button></Link>
             <Link to="/">
               <Button type="button" variant="outline">
                 Back To Site
@@ -198,7 +199,7 @@ const AdminDashboard = ({ onLogout }) => {
               Orders, products, livestock, accounting, and website content are all restored here so the owner does not have to remember hidden routes.
             </p>
             <p className="text-sm text-stone-600">
-              Shep stays the public website assistant. Butch stays the product-page butcher specialist. This area is the secure owner workspace.
+              This area is the secure owner workspace.
             </p>
           </CardContent>
         </Card>
