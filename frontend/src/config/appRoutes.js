@@ -19,6 +19,7 @@ const CustomerDashboardPage = lazy(() => import("../pages/CustomerDashboardPage"
 const MobileCapturePage = lazy(() => import("../pages/MobileCapturePage"));
 const LegalPage = lazy(() => import("../pages/LegalPage"));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
+const OperatorManual = lazy(() => import("../pages/admin/OperatorManual"));
 const AboutManagement = lazy(() => import("../pages/admin/AboutManagement"));
 const AccountingPage = lazy(() => import("../pages/admin/AccountingPage"));
 const AnalyticsPage = lazy(() => import("../pages/admin/AnalyticsPage"));
@@ -58,6 +59,7 @@ export const publicRoutes = [
 
 export const adminRoutes = [
   { path: "/admin/dashboard", Component: AdminDashboard, withLogout: true },
+  { path: "/admin/guide", Component: OperatorManual },
   { path: "/admin/analytics", Component: AnalyticsPage },
   { path: "/admin/about", Component: AboutManagement },
   { path: "/admin/accounting", Component: AccountingPage },
