@@ -7,6 +7,7 @@ import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { toast } from "sonner";
 import { getApiBaseUrl } from "../../lib/backend";
+import farmAboutContent from "../../config/farmAboutContent.json";
 
 const API = getApiBaseUrl();
 
@@ -25,29 +26,6 @@ const AboutManagement = () => {
 
   const fetchAboutContent = async () => {
     try {
-      const token = localStorage.getItem("admin_token");
-
-      // Skip API call in demo mode
-      if (token === "demo-token-2025") {
-        const savedContent = localStorage.getItem('admin_about_content');
-        if (savedContent) {
-          const parsedContent = JSON.parse(savedContent);
-          setFormData(parsedContent);
-        } else {
-          // Demo data
-          const demoContent = {
-            title: "About Shiloh Ridge Farm",
-            content: "Welcome to Shiloh Ridge Farm, a family-owned and operated livestock farm specializing in premium Katahdin sheep. We are committed to raising healthy, high-quality animals using sustainable farming practices.",
-            mission: "Our mission is to provide the highest quality Katahdin sheep while maintaining the health and welfare of our animals and preserving the natural beauty of our land.",
-            history: "Founded in 2020, Shiloh Ridge Farm has grown from a small family operation to a respected breeder of Katahdin sheep in the region."
-          };
-          setFormData(demoContent);
-          localStorage.setItem('admin_about_content', JSON.stringify(demoContent));
-        }
-        setLoading(false);
-        return;
-      }
-
       const response = await axios.get(`${API}/about`);
       setFormData(response.data);
       // Save to localStorage for persistence
@@ -78,20 +56,17 @@ const AboutManagement = () => {
     try {
       const token = localStorage.getItem("admin_token");
 
-      // Demo mode handling
-      if (token === "demo-token-2025") {
-        localStorage.setItem('admin_about_content', JSON.stringify(formData));
-        toast.success("About page updated successfully! (Demo mode)");
-        return;
-      }
-
       await axios.put(`${API}/about`, formData, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success("About page updated successfully!");
+      const saved = await axios.get(`${API}/about`, { params: { _: Date.now() } });
+      const keys = ["title","content","mission","history"];
+      if (!keys.every(key => String(saved.data?.[key] || "") === String(formData[key] || ""))) throw new Error("Saved content could not be verified");
+      setFormData(saved.data);
+      toast.success("About page updated and verified.");
     } catch (error) {
       console.error("Error updating about content:", error);
-      toast.error("Failed to update about page");
+      toast.error("Update or read-back verification failed. Check the public page before retrying.");
     }
   };
 
@@ -106,6 +81,10 @@ const AboutManagement = () => {
         <Link to="/admin/dashboard"><Button variant="outline">Back to Dashboard</Button></Link>
       </div>
 
+      <div className="rounded-lg border border-[#e7eddc] p-4 mb-6">
+        <p className="mb-3 text-sm text-gray-700">Review the owner-provided history and select Update About Page to publish it to the farm database.</p>
+        <Button type="button" variant="outline" onClick={() => { if(window.confirm("Replace this form draft with the consolidated farm history?")) setFormData({...farmAboutContent}); }}>Load Farm History</Button>
+      </div>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <Label htmlFor="title">Page Title</Label>
