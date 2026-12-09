@@ -97,7 +97,7 @@ function CustomerDashboardPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
-    if (params.get("certificate_checkout") === "cancelled" || params.get("transfer_checkout") === "cancelled") {
+    if (params.get("certificate_checkout") === "cancelled" || params.get("transfer_checkout") === "cancelled" || params.get("certificate_regeneration") === "cancelled") {
       setCheckoutNotice("Checkout was cancelled. No payment was confirmed.");
       return;
     }
@@ -108,12 +108,13 @@ function CustomerDashboardPage() {
         try {
           const response = await fetch(`${API}/certificate-commerce/customer/checkout/${encodeURIComponent(sessionId)}`, { headers: { Authorization: `Bearer ${token}` } });
           const result = await response.json();
-          if (response.ok && ["paid_issued", "pending", "payment_review", "expired"].includes(result.status)) {
+          if (response.ok && ["paid_issued", "pending", "regenerated", "payment_review", "expired"].includes(result.status)) {
             if (result.status === "paid_issued") setCheckoutNotice(`Payment confirmed. Certificate ${result.certificate} is now in your library.`);
             else if (result.status === "pending") setCheckoutNotice(`Payment confirmed for ${result.certificate}. The new owner can accept the transfer from their customer account.`);
+            else if (result.status === "regenerated") setCheckoutNotice(`Payment confirmed. Regenerated certificate ${result.certificate} is now in your library.`);
             else if (result.status === "payment_review") setCheckoutNotice("Payment needs farm review. Please contact Shiloh Ridge Farm before paying again.");
             else setCheckoutNotice("The hosted checkout expired before payment was confirmed.");
-            if (result.status === "paid_issued") {
+            if (result.status === "paid_issued" || result.status === "regenerated") {
               const libraryResponse = await fetch(`${API}/certificate-commerce/customer/certificates`, { headers: { Authorization: `Bearer ${token}` } });
               if (libraryResponse.ok && !cancelled) setCertificates(await libraryResponse.json());
             }
@@ -198,6 +199,18 @@ function CustomerDashboardPage() {
     } catch (error) { toast.error(error.message); }
   }
 
+  async function regenerateCertificate(certificate) {
+    try {
+      const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate)}/regenerate/checkout`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not open regeneration checkout");
+      if (!data.checkout_url) throw new Error("The payment provider did not return a checkout link.");
+      window.location.assign(data.checkout_url);
+    } catch (error) { toast.error(error.message); }
+  }
+
   async function acceptTransfer(requestId) {
     try {
       const response = await fetch(`${API}/certificate-commerce/customer/transfers/${encodeURIComponent(requestId)}/accept`, {
@@ -235,6 +248,7 @@ function CustomerDashboardPage() {
         issued: certificate.issued,
         hash: certificate.hash,
         certsig: certificate.certsig,
+        commercial: Boolean(certificate.snapshot?.farm_name),
       }, true, history));
       printWindow.document.close();
       printWindow.focus();
@@ -357,8 +371,8 @@ function CustomerDashboardPage() {
             </div>)}
             {certificates.length === 0 ? <Alert><AlertDescription>No certificates are linked to this account yet. <Link className="underline" to="/certificates">Browse certificate designs</Link>.</AlertDescription></Alert> : certificates.map(cert => <div key={cert.certificate} className="rounded-xl bg-stone-50 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#0f5132]">{cert.certificate}</p><p>{cert.snapshot?.name} · {cert.snapshot?.tag}</p><p className="text-sm text-stone-600">{cert.design} · issued {new Date(cert.issued).toLocaleDateString()}</p></div><div className="flex gap-4"><Link className="underline text-[#0f5132]" to={`/certificates?serial=${encodeURIComponent(cert.certificate)}`}>Verify / view</Link><button type="button" className="underline text-[#0f5132]" onClick={() => printCertificate(cert)}>Print / Save PDF</button></div></div>
-              <ol className="mt-3 space-y-1 text-sm text-stone-600">{(ownershipHistory[cert.certificate] || []).map(event => <li key={event.id}>{new Date(event.recorded_at).toLocaleDateString()}: {event.from_owner} → {event.to_owner}</li>)}</ol>
-              <div className="mt-4 flex flex-wrap gap-2"><Input type="email" value={recipientEmails[cert.certificate] || ""} onChange={event => setRecipientEmails(current => ({ ...current, [cert.certificate]: event.target.value }))} placeholder="New owner's customer account email" className="max-w-md"/><Button variant="outline" onClick={() => requestTransfer(cert.certificate)}>Pay $10 and request transfer</Button></div>
+              <ol className="mt-3 space-y-1 text-sm text-stone-600">{(ownershipHistory[cert.certificate] || []).map(event => <li key={event.id}>{new Date(event.recorded_at).toLocaleDateString()}: {event.source === "certificate_issued" ? `Certificate issued to ${event.to_owner}` : event.source === "verified_paid_regeneration" ? `Signed certificate regenerated from ${event.previous_certificate}` : `${event.from_owner} → ${event.to_owner}`} · {event.signature_status === "verified" ? "signed and verified" : event.signature_status === "legacy_unsigned" ? "legacy unsigned entry" : "signature unavailable"}</li>)}</ol>
+              <div className="mt-4 flex flex-wrap gap-2"><Input type="email" value={recipientEmails[cert.certificate] || ""} onChange={event => setRecipientEmails(current => ({ ...current, [cert.certificate]: event.target.value }))} placeholder="New owner's customer account email" className="max-w-md"/><Button variant="outline" onClick={() => requestTransfer(cert.certificate)}>Pay $10 and request transfer</Button><Button variant="outline" onClick={() => regenerateCertificate(cert.certificate)}>Regenerate signed certificate · $10</Button></div>
             </div>)}
           </CardContent>
         </Card>

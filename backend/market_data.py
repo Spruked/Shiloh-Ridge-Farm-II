@@ -1,162 +1,300 @@
-"""Live market data for the site ticker and the meat calculator.
+"""USDA AMS livestock transaction prices for the farm ticker.
 
-Sources (no API keys needed):
-  * hogs / cattle - CME lean hog (HE) and live cattle (LE) front-month futures, $/cwt, via Yahoo Finance.
-  * lamb          - USDA AMS Estimated National Lamb Carcass Cutout (LM_XL502), net carcass value $/cwt, daily.
-Nothing here invents a price: if a source cannot be read, the last good value is served (marked stale)
-or the item is reported as unavailable.
+The Daily Direct Hog and 5 Area Cattle reports are available from the public
+USDA Data Mart API. Sheep auction reports use USDA MARS; MARS_API_KEY is an
+optional My Market News API key (also accepted as USDA_API_KEY). Quotes are
+published observations, not streaming prices. We keep the last real report
+through closures, weekends, holidays, and temporary source outages.
 """
-import io
+import json
 import logging
 import math
 import os
-from datetime import datetime, timezone
 import re
+import tempfile
+import threading
 import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any, Dict, Optional
+from zoneinfo import ZoneInfo
 
 import requests
 
 logger = logging.getLogger(__name__)
-
-YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=1y"
-LAMB_PDF = "https://www.ams.usda.gov/mnreports/ams_2649.pdf"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; ShilohRidgeFarm/1.0)"}
-
-FUTURES_TTL = 120          # seconds
-LAMB_TTL = 6 * 3600
-STALE_AFTER = 36 * 3600    # beyond this, last-good data is dropped
-
-# The farm's lamb price list corresponds to this cutout level ($/cwt, net carcass value, 2026-11-05).
-LAMB_REFERENCE_CWT = 683.09
-# Calculator prices follow the market but never move more than this from the farm's base prices.
-MULTIPLIER_MIN, MULTIPLIER_MAX = 0.80, 1.30
-
+REFRESH_SECONDS = 15 * 60
+DATAMART = "https://mpr.datamart.ams.usda.gov/services/v1.1/reports/{}"
+MARS = "https://marsapi.ams.usda.gov/services/v1.2/reports/{}"
+HEADERS = {"User-Agent": "ShilohRidgeFarm/1.0 (USDA AMS market report reader)"}
+REPORTS = {
+    "sheep": {"id": 2014, "source": "USDA AMS San Angelo Sheep & Goat Auction (Tuesday)", "cadence": "weekly"},
+    "hog": {"id": 3458, "source": "USDA AMS Daily Direct Prior Day Hog Report", "cadence": "business_daily"},
+    "cattle": {"id": 2466, "source": "USDA AMS 5 Area Daily Weighted Average Direct Slaughter Cattle - Negotiated", "cadence": "business_daily"},
+}
 _cache: Dict[str, Dict[str, Any]] = {}
+_fetched_at = 0.0
+_fetch_lock = threading.Lock()
+_cache_path = Path(os.environ.get("SHILOH_MARKET_CACHE", "/app/vault_system/site_data/market_data_cache.json"))
+CENTRAL = ZoneInfo("America/Chicago")
 
 
-def _fresh(key: str, ttl: int) -> Optional[Dict[str, Any]]:
-    hit = _cache.get(key)
-    if hit and time.time() - hit["fetched"] < ttl:
-        data = hit["data"]
-        data["stale"] = time.time() - data["as_of"] > STALE_AFTER
-        return data
-    return None
+def _load_cache() -> None:
+    if _cache:
+        return
+    try:
+        data = json.loads(_cache_path.read_text())
+        _cache.update({k: v for k, v in data.items() if k in REPORTS and isinstance(v, dict)})
+    except (OSError, ValueError):
+        pass
 
 
-def _store(key: str, data: Dict[str, Any]) -> Dict[str, Any]:
-    _cache[key] = {"fetched": time.time(), "data": data}
-    return data
+def _save_cache() -> None:
+    try:
+        _cache_path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix="market-", suffix=".json", dir=_cache_path.parent)
+        with os.fdopen(fd, "w") as stream:
+            json.dump(_cache, stream, separators=(",", ":"))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, _cache_path)
+    except OSError as exc:
+        logger.warning("market quote cache could not be persisted: %s", exc)
+
+
+def _num(value: Any) -> Optional[float]:
+    if value is None or value == "" or value == "-":
+        return None
+    try:
+        value = float(str(value).replace(",", ""))
+        return value if math.isfinite(value) and value > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _signed_num(value: Any) -> Optional[float]:
+    if value is None or value == "" or value == "-" or value == "*":
+        return None
+    try:
+        number = float(str(value).replace(",", ""))
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+def _date(value: str) -> date:
+    value = value.strip()
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%a %b %d, %Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(value[:10] if fmt in ("%m/%d/%Y", "%Y-%m-%d") else value, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"unrecognized USDA report date: {value!r}")
+
+
+def _holiday_dates(year: int) -> set:
+    """US federal market holidays used when judging a business-daily report."""
+    fixed = [(1, 1), (6, 19), (7, 4), (11, 11), (12, 25)]
+    holidays = set()
+    for month, day in fixed:
+        d = date(year, month, day)
+        holidays.add(d + timedelta(days=1) if d.weekday() == 6 else d - timedelta(days=1) if d.weekday() == 5 else d)
+    # MLK, Presidents, Memorial, Labor, Columbus, Thanksgiving.
+    def nth_weekday(month: int, weekday: int, n: int) -> date:
+        d = date(year, month, 1)
+        return d + timedelta(days=(weekday - d.weekday()) % 7 + 7 * (n - 1))
+    def last_weekday(month: int, weekday: int) -> date:
+        d = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+        return d - timedelta(days=(d.weekday() - weekday) % 7)
+    holidays.update((nth_weekday(1, 0, 3), nth_weekday(2, 0, 3), last_weekday(5, 0), nth_weekday(9, 0, 1), nth_weekday(10, 0, 2), nth_weekday(11, 3, 4)))
+    return holidays
+
+
+def _business_day(d: date) -> bool:
+    return d.weekday() < 5 and d not in _holiday_dates(d.year)
+
+
+def _is_due(report_date: date, cadence: str, now: date) -> bool:
+    if cadence == "weekly":
+        # San Angelo sheep sale/report is Tuesday; a holiday week may release later.
+        due = report_date + timedelta(days=7)
+        while not _business_day(due):
+            due += timedelta(days=1)
+        local_now = datetime.now(CENTRAL)
+        return now > due or (now == due and local_now.hour >= 18)
+    day = report_date + timedelta(days=1)
+    while not _business_day(day):
+        day += timedelta(days=1)
+    local_now = datetime.now(CENTRAL)
+    return now > day or (now == day and local_now.hour >= 13)
 
 
 def _last_good(key: str) -> Optional[Dict[str, Any]]:
-    hit = _cache.get(key)
-    if hit and time.time() - hit["fetched"] < STALE_AFTER:
-        return {**hit["data"], "stale": True}
-    return None
-
-
-def _futures(key: str, symbol: str, label: str) -> Optional[Dict[str, Any]]:
-    # Commercial redistribution requires provider permission. Never imply it was granted.
-    if os.getenv("SHILOH_ENABLE_YAHOO_FUTURES", "").lower() not in ("1", "true"):
+    item = _cache.get(key)
+    if not item:
         return None
-    cached = _fresh(key, FUTURES_TTL)
-    if cached:
-        return cached
-    try:
-        r = requests.get(YAHOO.format(symbol=symbol), headers=HEADERS, timeout=10)
-        r.raise_for_status()
-        result = r.json()["chart"]["result"][0]
-        meta = result["meta"]
-        price = float(meta["regularMarketPrice"])
-        stamp = int(meta["regularMarketTime"])
-        if not math.isfinite(price) or price <= 0 or stamp <= 0:
-            raise ValueError("invalid futures quote")
-        closes = [c for c in result["indicators"]["quote"][0].get("close", []) if c]
-        if meta.get("fulldayChange") is not None:
-            previous = price - float(meta["fulldayChange"])
-        elif len(closes) >= 2:
-            previous = float(closes[-2] if abs(closes[-1] - price) < 1e-6 else closes[-1])
-        else:
-            previous = price
-        avg = sum(closes) / len(closes) if closes else price
-        return _store(
-            key,
-            {
-                "price": round(price, 2),
-                "change": round(price - previous, 2),
-                "unit": "cwt",
-                "average_1y": round(avg, 2),
-                "source": f"CME {label} futures via Yahoo Finance (delay possible)",
-                "as_of": stamp,
-                "stale": time.time() - stamp > STALE_AFTER,
-                "open": None,  # quote age is not exchange-session status
-            },
-        )
-    except Exception as exc:  # network, parse, or schema change
-        logger.warning("market data %s failed: %s", symbol, exc)
-        return _last_good(key)
+    item = dict(item)
+    item["stale"] = _is_due(_date(item.get("publication_date_iso") or item["report_date_iso"]), REPORTS[key]["cadence"], datetime.now(CENTRAL).date())
+    item["open"] = False
+    return item
 
 
-def _lamb() -> Optional[Dict[str, Any]]:
-    cached = _fresh("lamb", LAMB_TTL)
-    if cached:
-        return cached
-    try:
-        from pypdf import PdfReader
+def _report_payload(report_id: int, auth: Optional[tuple] = None, mars: bool = False) -> Any:
+    url = (MARS if mars else DATAMART).format(report_id)
+    params = {"q": "", "allSections": "true"} if mars else {"lastReports": "10", "allSections": "true"}
+    response = requests.get(url, params=params, headers=HEADERS, auth=auth, timeout=25)
+    response.raise_for_status()
+    return response.json()
 
-        r = requests.get(LAMB_PDF, headers=HEADERS, timeout=20)
-        r.raise_for_status()
-        text = PdfReader(io.BytesIO(r.content)).pages[0].extract_text()
-        net = re.search(r"NET CARCASS VALUE\s+([\d,]+\.\d+)\s+(-?[\d,]+\.\d+)", text)
-        date = re.search(r"([A-Z][a-z]+ \d{1,2}, \d{4})", text)
-        if not net or not date:
-            raise ValueError("net carcass value or report date not found")
-        report_stamp = int(datetime.strptime(date.group(1), "%B %d, %Y").replace(tzinfo=timezone.utc).timestamp())
-        value = float(net.group(1).replace(",", ""))
-        if not math.isfinite(value) or value <= 0 or report_stamp > time.time() + 86400:
-            raise ValueError("invalid lamb report value or date")
-        return _store(
-            "lamb",
-            {
-                "price": value,
-                "change": float(net.group(2).replace(",", "")),
-                "unit": "cwt",
-                "source": "USDA lamb carcass cutout",
-                "report_date": date.group(1) if date else None,
-                "open": False,  # published once per business day; holds its last value over weekends
-                "as_of": report_stamp,
-                "stale": time.time() - report_stamp > STALE_AFTER,
-            },
-        )
-    except Exception as exc:
-        logger.warning("lamb cutout failed: %s", exc)
-        return _last_good("lamb")
+
+def _sections(payload: Any) -> Dict[str, list]:
+    if isinstance(payload, dict):
+        payload = [payload]
+    if not isinstance(payload, list):
+        raise ValueError("USDA report response is not a section list")
+    return {str(s.get("reportSection", "Summary")).lower(): s.get("results", []) for s in payload if isinstance(s, dict)}
+
+
+def _record(key: str, payload: Any) -> Dict[str, Any]:
+    sections = _sections(payload)
+    config = REPORTS[key]
+    rows = []
+    if key == "cattle":
+        rows = sections.get("detail", [])
+        # Select the live weight total for all beef type, excluding dressed rows,
+        # class rows and prior-period comparison rows.
+        rows = [r for r in rows if str(r.get("class_description", "")).upper() == "ALL BEEF TYPE"
+                and str(r.get("selling_basis_desc", r.get("selling_basis_description", ""))).upper().startswith("LIVE")
+                and str(r.get("grade_description", "Total all grades")).lower() == "total all grades"
+                and not r.get("current_period")]
+        if not rows:
+            rows = [r for r in sections.get("detail", []) if str(r.get("class_description", "")).lower() == "steer"
+                    and str(r.get("selling_basis_desc", r.get("selling_basis_description", ""))).lower().startswith("live")
+                    and _num(r.get("weighted_avg_price")) is not None and not r.get("current_period")]
+        price_fields = ("weighted_avg_price",)
+    elif key == "hog":
+        rows = sections.get("national volume and price data", [])
+        # The same report also carries carcass-basis figures; use only the
+        # published live-basis direct negotiated transaction average.
+        rows = [r for r in rows if "live basis" in str(r.get("purchase_type", "")).lower() and _num(r.get("price_avg")) is not None]
+        price_fields = ("price_avg",)
+    else:
+        rows = [r for section, found in sections.items() if section not in ("summary", "history") for r in found]
+        # Auction reports have published weighted-average sale prices. Never
+        # substitute a carcass/cutout report or derive a live price.
+        rows = [r for r in rows if re.search(r"sheep|lamb", " ".join(str(r.get(field, "")) for field in ("class_description", "commodity", "commodity_description", "category", "grade_description", "description")), re.I)]
+        rows = [r for r in rows if _num(r.get("weighted_avg_price")) is not None]
+        price_fields = ("weighted_avg_price",)
+    valid = []
+    for row in rows:
+        price = next((_num(row.get(field)) for field in price_fields if _num(row.get(field)) is not None), None)
+        report_date = row.get("report_date") or row.get("report_begin_date") or row.get("report_end_date")
+        if price is None or not report_date:
+            continue
+        basis = str(row.get("selling_basis_desc", row.get("selling_basis_description", ""))).lower()
+        if key == "cattle" and not basis.startswith("live"):
+            continue
+        valid.append((price, _date(report_date), row))
+    if not valid:
+        raise ValueError(f"USDA report {config['id']} contains no valid {key} transaction price")
+    # Choose current date first; among same-date eligible detail rows, the report's
+    # all-beef-type aggregate is the unique cattle price, hog data is national.
+    price, report_day, row = max(valid, key=lambda found: found[1])
+    published = row.get("published_date") or row.get("published_date_time")
+    pub_day = report_day
+    if published:
+        published_at = datetime.strptime(published, "%m/%d/%Y %H:%M:%S").replace(tzinfo=CENTRAL)
+        pub_day = published_at.date()
+        stamp = int(published_at.timestamp())
+    else:
+        stamp = int(datetime.combine(report_day, datetime.min.time(), CENTRAL).timestamp())
+    summary = sections.get("summary", [])
+    if summary:
+        latest_published = summary[0].get("published_date") or summary[0].get("published_date_time")
+        if latest_published:
+            latest_at = datetime.strptime(latest_published, "%m/%d/%Y %H:%M:%S").replace(tzinfo=CENTRAL)
+            if latest_at.timestamp() > stamp:
+                pub_day = latest_at.date()
+                stamp = int(latest_at.timestamp())
+    return {
+        "price": round(price, 2), "change": _signed_num(row.get("price_chg")), "unit": "cwt", "source": config["source"],
+        "basis": row.get("purchase_type") or row.get("selling_basis_desc") or row.get("selling_basis_description") or "Live weight",
+        "report_date": report_day.strftime("%B %d, %Y"), "report_date_iso": report_day.isoformat(),
+        "publication_date_iso": pub_day.isoformat(), "as_of": stamp,
+        "stale": _is_due(pub_day, config["cadence"], datetime.now(CENTRAL).date()), "open": False,
+    }
+
+
+def _fetch(key: str) -> Dict[str, Any]:
+    config = REPORTS[key]
+    api_key = os.getenv("MARS_API_KEY") or os.getenv("USDA_API_KEY")
+    if api_key:
+        try:
+            return _record(key, _report_payload(config["id"], auth=(api_key, ""), mars=True))
+        except Exception as exc:
+            logger.warning("USDA MARS %s report unavailable; using its official public report feed: %s", key, exc)
+    if key == "sheep":
+        return _sheep_pdf()
+    else:
+        payload = _report_payload(config["id"])
+    return _record(key, payload)
+
+
+def _sheep_pdf() -> Dict[str, Any]:
+    """Read the official live auction PDF when MARS credentials are not configured."""
+    import io
+    from pypdf import PdfReader
+
+    response = requests.get("https://www.ams.usda.gov/mnreports/AMS_2014.pdf", headers=HEADERS, timeout=25)
+    response.raise_for_status()
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(response.content)).pages)
+    match = re.search(r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})", text)
+    if not match:
+        raise ValueError("USDA sheep auction PDF has no recognizable report date")
+    report_day = _date(match.group(0))
+    start = text.find("HAIR BREEDS - Choice and Prime 1-3")
+    if start < 0:
+        raise ValueError("USDA sheep auction PDF has no hair-breed slaughter lamb transaction table")
+    stops = [p for p in (text.find("HAIR EWES", start), text.find("HAIR RAMS", start), text.find("FEEDER SHEEP/LAMBS", start)) if p >= 0]
+    lines = [line.strip() for line in text[start:min(stops) if stops else len(text)].splitlines()]
+    total_value = total_head = 0.0
+    for index, line in enumerate(lines):
+        if not re.fullmatch(r"[\d,]+", line) or index + 4 >= len(lines):
+            continue
+        head, avg_weight, avg_price = _num(line), _num(lines[index + 2]), _num(lines[index + 4])
+        if head and avg_weight and avg_price and "-" not in lines[index + 4]:
+            total_value += head * avg_price
+            total_head += head
+    if not total_head:
+        raise ValueError("USDA sheep auction PDF has no valid live sale prices")
+    stamp = int(datetime.combine(report_day, datetime.min.time(), CENTRAL).timestamp())
+    return {
+        "price": round(total_value / total_head, 2), "change": None, "unit": "cwt",
+        "source": "USDA AMS San Angelo hair-breed slaughter lamb auction (Choice/Prime 1-3)",
+        "report_date": report_day.strftime("%B %d, %Y"), "report_date_iso": report_day.isoformat(),
+        "publication_date_iso": report_day.isoformat(), "as_of": stamp,
+        "stale": _is_due(report_day, REPORTS["sheep"]["cadence"], datetime.now(CENTRAL).date()), "open": False,
+    }
 
 
 def snapshot() -> Dict[str, Optional[Dict[str, Any]]]:
-    return {
-        "sheep": _lamb(),
-        "hog": _futures("hog", "HE=F", "lean hog"),
-        "cattle": _futures("cattle", "LE=F", "live cattle"),
-    }
+    global _fetched_at
+    with _fetch_lock:
+        _load_cache()
+        if time.time() - _fetched_at >= REFRESH_SECONDS:
+            changed = False
+            for key in REPORTS:
+                try:
+                    latest = _fetch(key)
+                    previous = _cache.get(key)
+                    if not previous or latest["report_date_iso"] >= previous.get("report_date_iso", ""):
+                        _cache[key] = latest
+                        changed = True
+                except Exception as exc:
+                    logger.warning("USDA AMS %s report unavailable; keeping last published quote: %s", key, exc)
+            _fetched_at = time.time()
+            if changed:
+                _save_cache()
+    return {key: _last_good(key) for key in REPORTS}
 
 
 def multiplier(meat_type: str) -> Dict[str, Any]:
-    """Factor applied to the farm's base calculator prices, from current market vs. its reference level."""
-    snap = _lamb() if meat_type == "lamb" else _futures("hog", "HE=F", "lean hog")
-    if not snap:
-        return {"factor": 1.0, "live": False, "note": "Live market data unavailable - using base farm prices."}
-    reference = LAMB_REFERENCE_CWT if meat_type == "lamb" else snap["average_1y"]
-    raw = snap["price"] / reference if reference else 1.0
-    factor = max(MULTIPLIER_MIN, min(MULTIPLIER_MAX, raw))
-    return {
-        "factor": round(factor, 3),
-        "raw_factor": round(raw, 3),
-        "live": not snap.get("stale", False),
-        "market_price": snap["price"],
-        "reference": round(reference, 2),
-        "source": snap["source"],
-        "as_of": snap.get("as_of"),
-        "capped": factor != raw,
-    }
+    """Market multiplier remains neutral; USDA ticker quotes never fabricate calculator prices."""
+    return {"factor": 1.0, "live": False, "note": "USDA livestock quotes are informational; farm prices remain unchanged."}

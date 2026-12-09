@@ -33,6 +33,8 @@ def _load_private_key() -> Ed25519PrivateKey:
 
 def _payload(record: Dict[str, Any]) -> bytes:
     body = {key: record[key] for key in ("certificate", "issued", "design", "snapshot", "hash")}
+    if record.get("parent_certificate"):
+        body["parent_certificate"] = record["parent_certificate"]
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
@@ -74,11 +76,37 @@ def verify_certificate_signature(record: Dict[str, Any]) -> bool:
         return False
     try:
         public_key_bytes = _unb64(envelope["public_key"])
-        if hashlib.sha256(public_key_bytes).hexdigest()[:24] != envelope.get("key_id"):
+        trusted = _raw_public_key(_load_private_key().public_key())
+        if public_key_bytes != trusted or hashlib.sha256(public_key_bytes).hexdigest()[:24] != envelope.get("key_id"):
             return False
         Ed25519PublicKey.from_public_bytes(public_key_bytes).verify(_unb64(envelope["signature"]), _payload(record))
         return True
     except (KeyError, ValueError, TypeError):
         return False
+    except Exception:
+        return False
+
+
+def _document_payload(document: Dict[str, Any]) -> bytes:
+    return json.dumps({key: value for key, value in document.items() if key != "certsig"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def sign_document(document: Dict[str, Any]) -> Dict[str, str]:
+    """Sign an append-only record such as an ownership revision with the trusted farm key."""
+    private_key = _load_private_key()
+    public_key = _raw_public_key(private_key.public_key())
+    return {"algorithm": "Ed25519", "key_id": hashlib.sha256(public_key).hexdigest()[:24], "public_key": _b64(public_key), "signature": _b64(private_key.sign(_document_payload(document)))}
+
+
+def verify_document(document: Dict[str, Any]) -> bool:
+    envelope = document.get("certsig") or {}
+    try:
+        public_key = _unb64(envelope["public_key"])
+        if public_key != _raw_public_key(_load_private_key().public_key()):
+            return False
+        if envelope.get("algorithm") != "Ed25519" or hashlib.sha256(public_key).hexdigest()[:24] != envelope.get("key_id"):
+            return False
+        Ed25519PublicKey.from_public_bytes(public_key).verify(_unb64(envelope["signature"]), _document_payload(document))
+        return True
     except Exception:
         return False

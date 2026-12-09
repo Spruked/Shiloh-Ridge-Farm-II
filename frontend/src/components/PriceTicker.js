@@ -3,14 +3,14 @@ import axios from "axios";
 import { getApiBaseUrl } from "../lib/backend";
 
 const API = getApiBaseUrl();
-const keys = [["sheep","LAMB CUTOUT"],["hog","LEAN HOG FUTURES"],["cattle","LIVE CATTLE FUTURES"]];
+const keys = [["sheep","SHEEP / LAMB AUCTION"],["hog","DIRECT HOGS"],["cattle","5-AREA LIVE CATTLE"]];
 const number = (value) => value === null || value === undefined || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 const priceText = value => value.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 function normalize(item) {
   const p = number(item?.price);
   return { price: p !== null && p > 0 ? p : null, change: number(item?.change),
     unit: item?.unit || "cwt", source: item?.source || "Unavailable",
-    asOf: number(item?.as_of), stale: item?.stale !== false, reportDate: item?.report_date || null };
+    basis: item?.basis || null, asOf: number(item?.as_of), stale: item?.stale !== false, reportDate: item?.report_date || null };
 }
 
 export default function PriceTicker() {
@@ -42,10 +42,10 @@ export default function PriceTicker() {
           const change=item.change;
           return <div className="flex items-center gap-3" data-testid={"ticker-"+k} key={k}>
             <strong>{label}:</strong>
-            {item.price===null?<span>Unavailable</span>:<>
+            {item.price===null?<span>Unavailable · No published quote</span>:<>
               <span className="text-lg">${priceText(item.price)}/{item.unit}</span>
               {change!==null&&change!==0&&<span className={change>0?"text-green-300":"text-red-300"}>{change>0?"▲":"▼"} {priceText(Math.abs(change))}</span>}
-              <span className="text-xs">{failed||item.stale?"Stale · ":""}{item.source}{date?" · "+date:""}</span>
+              <span className="text-xs">{failed||item.stale?"Last published · ":"Latest report · "}{item.source}{item.basis?" · "+item.basis:""}{date?" · "+date:""}</span>
             </>}
           </div>;
         })}

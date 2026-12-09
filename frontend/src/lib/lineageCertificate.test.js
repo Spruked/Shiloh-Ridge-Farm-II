@@ -20,6 +20,19 @@ describe("canonical lineage certificate renderer", () => {
     expect(html).toContain("CertSig Ed25519");
     expect(html).toContain("FARM RECORD · CERTSIG SIGNED");
   });
+  test("commercial previews use breeder identity and include six transfer entries on a two-sided print", () => {
+    const html = certificateDocument("heritage", {
+      commercial:true, breeder_name:"A Breeder", farm_name:"Prairie Wind Sheep", farm_logo:"data:image/png;base64,AA==",
+      name:"Prairie Ewe", tag:"PW-104", animal_type:"Sheep", breed:"Katahdin", owner:"A Breeder",
+    }, false, []);
+    expect(html).toContain("Prairie Wind Sheep");
+    expect(html).toContain("A Breeder");
+    expect(html).toContain("data:image/png;base64,AA==");
+    expect(html).not.toContain("Shiloh Ridge Farm");
+    expect(html).toContain("Certificate of Lineage · Ownership Transfers");
+    expect(html.match(/class="transfer-slot"/g)).toHaveLength(6);
+    expect(html).not.toContain("Lifetime ownership record");
+  });
   test("ownership ledger export is a second printable page", () => {
     const html = certificateDocument("heritage", { name:"Animal", certificate:"SRF-OWN-TEST" }, true, [{recorded_at:"2026-12-09T12:00:00Z",from_owner:"Farm",to_owner:"Customer",source:"verified Stripe purchase"}]);
     expect(html).toContain("Lifetime ownership record");

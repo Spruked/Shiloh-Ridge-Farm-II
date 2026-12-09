@@ -22,7 +22,8 @@ function CustomerLoginPage() {
     try {
       await login(form);
       toast.success("Welcome back");
-      navigate("/account/dashboard");
+      const requested = new URLSearchParams(window.location.search).get("next") || "";
+      navigate(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/account/dashboard");
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -37,8 +38,8 @@ function CustomerLoginPage() {
       <section className="mx-auto max-w-4xl px-6 py-16">
         <Card className="mx-auto max-w-md border-stone-200 shadow-xl">
           <CardHeader>
-            <CardTitle className="text-3xl text-[#0f5132]">Customer sign in</CardTitle>
-            <CardDescription>See your orders, invoices, and saved farm profile.</CardDescription>
+            <CardTitle className="text-3xl text-[#0f5132]">Breeder and customer sign in</CardTitle>
+            <CardDescription>Open your certificate library, ownership records, orders, and invoices.</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={handleSubmit}>
@@ -62,7 +63,7 @@ function CustomerLoginPage() {
             </form>
             <p className="mt-4 text-sm text-stone-600">
               Need an account?{" "}
-              <Link to="/account/register" className="font-medium text-[#0f5132] hover:underline">
+              <Link to={new URLSearchParams(window.location.search).get("next") ? `/account/register?next=${encodeURIComponent(new URLSearchParams(window.location.search).get("next"))}` : "/account/register"} className="font-medium text-[#0f5132] hover:underline">
                 Create one
               </Link>
             </p>

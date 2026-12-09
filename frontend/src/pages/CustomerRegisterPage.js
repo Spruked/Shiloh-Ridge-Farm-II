@@ -29,7 +29,8 @@ function CustomerRegisterPage() {
     try {
       await register(form);
       toast.success("Customer account created");
-      navigate("/account/dashboard");
+      const requested = new URLSearchParams(window.location.search).get("next") || "";
+      navigate(requested.startsWith("/") && !requested.startsWith("//") ? requested : "/account/dashboard");
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -44,10 +45,10 @@ function CustomerRegisterPage() {
       <section className="mx-auto max-w-5xl px-6 py-16">
         <div className="grid gap-8 lg:grid-cols-[1.1fr,0.9fr]">
           <div className="space-y-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#b6863a]">Customer Account</p>
-            <h1 className="text-5xl font-bold text-[#0f5132]">Create an account with Shiloh Ridge Farm</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#b6863a]">Breeder & Customer Account</p>
+            <h1 className="text-5xl font-bold text-[#0f5132]">Create your breeder account</h1>
             <p className="max-w-xl text-lg text-stone-600">
-              Save your order history, keep your contact information handy, upload a profile photo so Dominic can remember you more easily, and download invoices whenever you need them.
+              Keep your farm certificate purchases, signed animal records, ownership history, farm orders, and invoices together. You will enter your own farm identity and animal information in the certificate studio.
             </p>
             <img
               src="/katahdin-sheep-grazing_orig.jpg"
@@ -59,7 +60,7 @@ function CustomerRegisterPage() {
           <Card className="border-stone-200 shadow-xl">
             <CardHeader>
               <CardTitle className="text-3xl text-[#0f5132]">Create your account</CardTitle>
-              <CardDescription>Simple, clean, and made for returning farm customers.</CardDescription>
+              <CardDescription>One account for your breeder certificate library and farm customer records.</CardDescription>
             </CardHeader>
             <CardContent>
               <form className="space-y-4" onSubmit={handleSubmit}>
@@ -100,7 +101,7 @@ function CustomerRegisterPage() {
               </form>
               <p className="mt-4 text-sm text-stone-600">
                 Already have an account?{" "}
-                <Link to="/account/login" className="font-medium text-[#0f5132] hover:underline">
+                <Link to={new URLSearchParams(window.location.search).get("next") ? `/account/login?next=${encodeURIComponent(new URLSearchParams(window.location.search).get("next"))}` : "/account/login"} className="font-medium text-[#0f5132] hover:underline">
                   Sign in here
                 </Link>
               </p>

@@ -43,7 +43,7 @@ from sales import router as sales_router, set_sales_db
 from accounting import router as accounting_router, set_accounting_db
 from butcher_compat_routes import router as butcher_compat_router
 from certificate_commerce import create_certificate_commerce_router
-from certsig import public_key_document, sign_certificate, verify_certificate_signature
+from certsig import public_key_document, sign_certificate, sign_document, verify_certificate_signature, verify_document
 try:
     from mobile_capture import router as mobile_capture_router, set_mobile_capture_db
 except ModuleNotFoundError:
@@ -2409,6 +2409,7 @@ def _lineage_snapshot(animal):
     return {
         "name": value("name") or value("tag_number"),
         "tag": value("tag_number"),
+        "animal_type": value("animal_type"),
         "breed": value("breed"),
         "sex": value("sex"),
         "dob": value("date_of_birth"),
@@ -2421,6 +2422,8 @@ def _lineage_snapshot(animal):
 
 def _lineage_digest(record):
     payload = {key: record[key] for key in ("certificate", "issued", "design", "snapshot")}
+    if record.get("parent_certificate"):
+        payload["parent_certificate"] = record["parent_certificate"]
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
 
 @api_router.post("/lineage-certificates", status_code=201)
@@ -2947,6 +2950,8 @@ app.include_router(create_certificate_commerce_router(
     make_snapshot=_lineage_snapshot,
     digest_certificate=_lineage_digest,
     sign_certificate=sign_certificate,
+    sign_ownership_revision=sign_document,
+    verify_ownership_revision=verify_document,
     verify_signature=verify_certificate_signature,
     get_public_key=public_key_document,
 ))
