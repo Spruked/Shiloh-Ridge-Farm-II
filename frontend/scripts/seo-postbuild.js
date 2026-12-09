@@ -41,6 +41,7 @@ const NAV = [
   ["/livestock", "Available livestock"],
   ["/products", "Farm products"],
   ["/katahdin", "Katahdin sheep information"],
+  ["/certificates", "Livestock lineage certificates"],
   ["/about", "About Shiloh Ridge Farm"],
   ["/contact", "Contact the farm"],
   ["/blog", "Farm blog"],
@@ -88,6 +89,7 @@ function render({ title, description, robots, canonical, body, preload }) {
   html = html.replace(/<meta\s+name="description"[^>]*>/gi, "");
   html = html.replace(/<link\s+rel="canonical"[^>]*>/gi, "");
   html = html.replace(/<meta\s+name="robots"[^>]*>/gi, "");
+  html = html.replace(/<meta\b[^>]*(?:property|name)=["\'](?:og:|twitter:)[^"\']+["\'][^>]*>/gi, "");
   html = html.replace(/<\/head>/i, `${headBlock({ title, description, robots, canonical })}</head>`);
   if (body) html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
   if (preload) html = html.replace(/<\/head>/i, `${preload}</head>`);
@@ -151,7 +153,8 @@ const today = new Date().toISOString().slice(0, 10);
 const urls = pages
   .map(
     (page) =>
-      `  <url>\n    <loc>${absolute(page.path)}</loc>\n    <lastmod>${today}</lastmod>\n` +
+      `  <url>\n    <loc>${absolute(page.path)}</loc>\n` +
+      (page.lastmod ? `    <lastmod>${esc(page.lastmod)}</lastmod>\n` : "") +
       `    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`,
   )
   .join("\n");
