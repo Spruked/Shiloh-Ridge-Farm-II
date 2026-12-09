@@ -2386,7 +2386,7 @@ class LineageCertificateRequest(BaseModel):
     design: str = "heritage"
     confirmed: bool = False
 
-LINEAGE_DESIGNS = {"heritage", "registry", "ranch", "pasture", "prestige"}
+LINEAGE_DESIGNS = {"heritage", "registry", "ranch", "pasture", "prestige", "presidential", "english", "western", "platinum", "signature"}
 
 def _lineage_snapshot(animal):
     # Do not infer breed, registration, parentage or health from absent records.
