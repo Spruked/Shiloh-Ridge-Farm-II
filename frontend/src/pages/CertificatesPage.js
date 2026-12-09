@@ -4,11 +4,12 @@ import axios from "axios";
 import Navigation from "../components/Navigation";
 import Footer from "../components/Footer";
 import { getApiBaseUrl } from "../lib/backend";
-import { certificateDocument } from "../lib/lineageCertificate";
+import { certificateDocument, DESIGNS, DESIGN_NAMES } from "../lib/lineageCertificate";
 
 const API = getApiBaseUrl();
 export default function CertificatesPage() {
   const [serial, setSerial] = useState("");
+  const [design, setDesign] = useState("heritage");
   const [record, setRecord] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,12 @@ export default function CertificatesPage() {
         <p>Ask the farm about a signed breeder declaration. If notarization is desired, a commissioned notary must complete the appropriate notarial act separately. Notarization does not independently establish pedigree or animal health.</p>
       </section>
       <section className="bg-white rounded-xl p-6 space-y-4">
+        <h2 className="text-2xl font-serif text-green-950">Explore ten certificate designs</h2>
+        <p>Choose a style to view a specimen. This is a design gallery, not an issued record or paid checkout.</p>
+        <div className="flex flex-wrap gap-2">{DESIGNS.map(d=><button key={d} type="button" aria-pressed={design===d} onClick={()=>setDesign(d)} className={design===d?"rounded px-3 py-2 bg-green-900 text-white":"rounded px-3 py-2 border border-stone-300"}>{DESIGN_NAMES[d]}</button>)}</div>
+        <iframe title={DESIGN_NAMES[design]+" specimen"} sandbox="" srcDoc={certificateDocument(design,{name:"Sample animal",tag:"SPECIMEN",breed:"Katahdin",sex:"Not recorded",dob:"Not recorded",sire:"Sample sire",dam:"Sample dam"},false)} className="w-full border" style={{height:760}}/>
+      </section>
+      <section className="bg-white rounded-xl p-6 space-y-4">
         <h2 className="text-2xl font-serif text-green-950">Verify a farm certificate</h2>
         <p>Enter the farm certificate number printed on your document. Compare the returned record with your certificate. Verification confirms the stored farm record and its fingerprint, not independent registry validation or a signature.</p>
         <form onSubmit={verify} className="flex flex-wrap gap-3">
@@ -47,7 +54,7 @@ export default function CertificatesPage() {
           <button disabled={busy} className="self-end bg-green-900 text-white rounded px-5 py-3">{busy ? "Checking..." : "Verify record"}</button>
         </form>
         {message && <p role="status">{message}</p>}
-        {record && <div><p className="font-semibold text-green-900">Stored farm record found: {record.certificate}</p><iframe title="Verified farm record" srcDoc={certificateDocument(record.design,{...record.snapshot,certificate:record.certificate,issued:record.issued,hash:record.hash},true)} className="w-full border" style={{height:760}}/></div>}
+        {record && <div><p className="font-semibold text-green-900">Stored farm record found: {record.certificate}</p><iframe title="Verified farm record" sandbox="" srcDoc={certificateDocument(record.design,{...record.snapshot,certificate:record.certificate,issued:record.issued,hash:record.hash},true)} className="w-full border" style={{height:760}}/></div>}
       </section>
       <section className="bg-green-950 text-white rounded-xl p-6 space-y-4">
         <h2 className="text-2xl font-serif">Request a lineage certificate</h2>
