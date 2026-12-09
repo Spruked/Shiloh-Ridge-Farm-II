@@ -293,6 +293,11 @@
       ],
       "screenshots": [
         {
+          "src": "/handbook-screenshots/admin-certificate-center.png",
+          "alt": "Running authenticated admin certificate center with livestock and design selectors, disabled print and issue controls, and an unissued specimen preview.",
+          "caption": "Admin certificate center. Markers identify the livestock selector, ten-design selector, print/export control, and specimen preview. No animal is selected; issuance remains disabled and no certificate was created."
+        },
+        {
           "src": "/handbook-screenshots/certificate-purchase-center.png",
           "alt": "Running public certificate center showing ten designs, an unissued specimen, the animal selector and the $25 purchase control.",
           "caption": "Public certificate center. Ten designs and the unissued specimen are visible above the livestock selector and $25 Stripe checkout control. Checkout was not submitted for this capture."
