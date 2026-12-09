@@ -38,7 +38,7 @@ services:
     environment:
       MONGO_URL: mongodb://${MONGO_INITDB_ROOT_USERNAME:-root}:${MONGO_INITDB_ROOT_PASSWORD:-example}@mongo:27017/${DB_NAME:-shiloh_farm}?authSource=admin
       DB_NAME: ${DB_NAME:-shiloh_farm}
-      JWT_SECRET: ${JWT_SECRET:-change-me-before-production}
+      JWT_SECRET: "${JWT_SECRET:?Set a private JWT_SECRET in the ignored root .env file}"
       ADMIN_AUTH_BYPASS: ${ADMIN_AUTH_BYPASS:-false}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
