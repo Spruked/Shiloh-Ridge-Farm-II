@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { getApiBaseUrl, adminAuthHeader } from "../../lib/backend";
-import { certificateDocument, DESIGNS } from "../../lib/lineageCertificate";
+import { certificateDocument, DESIGNS, DESIGN_NAMES } from "../../lib/lineageCertificate";
 
 const API = getApiBaseUrl();
-const names = ["Heritage", "Modern Record", "Ranch Classic", "Pasture Botanical", "Gold Prestige"];
 const field = (animal, name) => animal?.[name] || "";
 function draft(animal) {
   return {
@@ -52,7 +51,7 @@ export default function LineageManagement() {
           {animals.map(a => <option key={a.id || a._id} value={a.id || a._id}>{a.tag_number || a.id} — {a.name || a.breed || "Livestock"}</option>)}
         </select></label>
         <label>Design<select className="block border rounded p-2" value={design} onChange={e => {setDesign(e.target.value);setIssued(null);setConfirmed(false);}}>
-          {DESIGNS.map((d,i) => <option key={d} value={d}>{names[i]}</option>)}
+          {DESIGNS.map(d => <option key={d} value={d}>{DESIGN_NAMES[d]}</option>)}
         </select></label>
         <button className="rounded bg-green-900 text-white p-2 disabled:opacity-50" disabled={!issued} onClick={() => frame.current?.contentWindow?.print()}>Print / Save PDF</button>
       </div>
