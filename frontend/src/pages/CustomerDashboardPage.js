@@ -18,6 +18,8 @@ import { certificateDocument } from "../lib/lineageCertificate";
 
 const API = getApiBaseUrl();
 
+const asRecordList = value => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : [];
+
 function CustomerDashboardPage() {
   const { token, profile, isAuthenticated, authLoading, logout, updateProfile, uploadProfilePhoto } = useCustomerAuth();
   const [orders, setOrders] = useState([]);
@@ -61,17 +63,21 @@ function CustomerDashboardPage() {
           fetch(`${API}/certificate-commerce/customer/certificates`, { headers }),
           fetch(`${API}/certificate-commerce/customer/transfers`, { headers }),
         ]);
-        const [ordersData, certificatesData, transfersData] = await Promise.all([
+        const [ordersPayload, certificatesPayload, transfersPayload] = await Promise.all([
           ordersResponse.json(), certificatesResponse.json(), transfersResponse.json(),
         ]);
-        if (!ordersResponse.ok) throw new Error(ordersData.detail || "Unable to load orders");
+        if (!ordersResponse.ok) throw new Error(ordersPayload.detail || "Unable to load orders");
+        const ordersData = asRecordList(ordersPayload);
+        const certificatesData = asRecordList(certificatesPayload).filter(certificate => typeof certificate.certificate === "string");
+        const transfersData = asRecordList(transfersPayload);
         if (!cancelled) {
           setOrders(ordersData);
           if (certificatesResponse.ok) {
             setCertificates(certificatesData);
             const histories = await Promise.all(certificatesData.map(async certificate => {
               const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate.certificate)}/ownership`, { headers });
-              return [certificate.certificate, response.ok ? await response.json() : []];
+              if (!response.ok) return [certificate.certificate, []];
+              return [certificate.certificate, asRecordList(await response.json())];
             }));
             if (!cancelled) setOwnershipHistory(Object.fromEntries(histories));
           }
@@ -116,7 +122,7 @@ function CustomerDashboardPage() {
             else setCheckoutNotice("The hosted checkout expired before payment was confirmed.");
             if (result.status === "paid_issued" || result.status === "regenerated") {
               const libraryResponse = await fetch(`${API}/certificate-commerce/customer/certificates`, { headers: { Authorization: `Bearer ${token}` } });
-              if (libraryResponse.ok && !cancelled) setCertificates(await libraryResponse.json());
+              if (libraryResponse.ok && !cancelled) setCertificates(asRecordList(await libraryResponse.json()));
             }
             return;
           }
@@ -222,7 +228,7 @@ function CustomerDashboardPage() {
       setIncomingTransfers(current => current.filter(item => item.id !== requestId));
       const libraryResponse = await fetch(`${API}/certificate-commerce/customer/certificates`, { headers: { Authorization: `Bearer ${token}` } });
       if (libraryResponse.ok) {
-        const library = await libraryResponse.json();
+        const library = asRecordList(await libraryResponse.json());
         setCertificates(library);
         const events = await Promise.all(library.map(async certificate => {
           const response = await fetch(`${API}/certificate-commerce/customer/certificates/${encodeURIComponent(certificate.certificate)}/ownership`, { headers: { Authorization: `Bearer ${token}` } });
